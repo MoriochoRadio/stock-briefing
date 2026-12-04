@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-04T06:30:29.597541+09:00",
+  "generatedAt": "2026-12-04T20:01:00.471926+09:00",
   "dateKst": "2026-12-04",
   "source": "Yahoo Finance via yfinance",
   "quoteNotice": "종가·등락률은 Yahoo Finance(yfinance) 기준이며, 거래소 공식 실시간 시세가 아니고 지연·정정될 수 있습니다.",
   "newsSource": "Google News RSS",
   "newsQueries": 8,
-  "newsCollected": 40,
+  "newsCollected": 35,
   "groups": {
     "indices": {
       "label": "지수·환율",
@@ -13,8 +13,8 @@
       "received": 5,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-02",
-        "2026-12-03"
+        "2026-12-03",
+        "2026-12-04"
       ],
       "status": "complete",
       "lagging": []
@@ -36,7 +36,7 @@
       "received": 4,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-02"
+        "2026-12-04"
       ],
       "status": "complete",
       "lagging": []
@@ -44,9 +44,9 @@
   },
   "zeroStreaks": {},
   "llm": {
-    "engine": "Gemini (gemini-3.8-flash)",
-    "model": "gemini-3.8-flash",
-    "generatedAt": "2026-12-04T06:31:14.677591+09:00",
+    "engine": "없음",
+    "model": null,
+    "generatedAt": "2026-12-04T20:03:27.366108+09:00",
     "alerts": []
   }
 }
