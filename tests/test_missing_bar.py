@@ -209,7 +209,7 @@ class AnnotateLagTests(unittest.TestCase):
         self.assertIn("밤사이 움직임 아님", line)
         self.assertIn("기준일 2026-11-04)", next(x for x in lines if "(^DJI)" in x))
         table = generate.fallback_briefing(data)
-        self.assertIn("| 엔비디아 | 201.0 | -2.75% | 2026-11-03 (최신 2026-11-04 세션 미수신) |", table)
+        self.assertIn("| 엔비디아 | 201 | -2.75% | 2026-11-03 (최신 2026-11-04 세션 미수신) |", table)
 
     def test_mood_mentions_lagging_etf_dates(self):
         mood = generate.build_mood({"us": [{"name": "기술", "change_pct": 1.0}], "usLagDates": ["2026-11-03"]})

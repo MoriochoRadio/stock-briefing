@@ -224,6 +224,8 @@ GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-f
 _GEMINI_EXCLUDE = ("image", "tts", "audio", "live", "embedding", "thinking", "transcribe",
                    "translate", "computer-use", "robotics", "omni")
 _GEMINI_MAX_CANDIDATES = 8
+_OVERLOAD_CODES = {500, 502, 503, 529}
+_GEMINI_OVERLOAD_HOPS = 3  # 과부하로 넘겨 볼 모델 수 상한(모델당 재시도 ~60초라 실행 시간이 늘지 않게)
 
 # 한 실행(프로세스) 동안의 Gemini 상태 — 성공한 모델을 고정하고, 키/모델 문제는 한 번만 판정한다.
 _GEMINI = {"model": None, "candidates": None, "dead": None}
@@ -405,6 +407,7 @@ def call_gemini(prompt, cfg, key):
     configured = cfg["llm"].get("gemini_model")
     queue = [m for m in [_GEMINI["model"] or configured] if m]
     tried, expanded = [], False
+    overloaded, last_overload = [], None
     while True:
         if not queue:
             if expanded:
@@ -433,12 +436,23 @@ def call_gemini(prompt, cfg, key):
                     print(f"[info] Gemini 모델 {model} 사용 불가(HTTP {code} {reason or status}: {msg[:120]}) — 다음 후보")
                     tried.append(model)
                     break
+                # 과부하(503 등)는 재시도(~60초)를 다 써도 그 모델만 몰린 것일 때가 많다(2026-12-15 3.8 Flash
+                # 'high demand'로 브리핑이 데이터만 나감). 다른 후보로 최대 _GEMINI_OVERLOAD_HOPS번 넘겨 본다.
+                # 이건 일시 오류라 후보가 다 과부하여도 '모델 없음' 알림이 아니라 원래 오류를 그대로 올린다.
+                if code in _OVERLOAD_CODES and len(overloaded) < _GEMINI_OVERLOAD_HOPS:
+                    print(f"[info] Gemini 모델 {model} 과부하(HTTP {code}) 지속 — 다른 후보로")
+                    overloaded.append(model)
+                    tried.append(model)
+                    last_overload = e
+                    break
                 raise
             if _GEMINI["model"] != model:
                 _GEMINI["model"] = model
                 if model != configured:
                     print(f"[info] Gemini 모델 자동 선택: {model} (설정값 {configured} 대신)")
             return text, model
+    if last_overload is not None and len(overloaded) == len(tried):
+        raise last_overload  # 전부 과부하 — 일시 오류(알림 없음), 호출부 폴백
     _GEMINI["dead"] = GeminiNoModelError(f"시도한 후보 전부 사용 불가: {', '.join(tried)}")
     raise _GEMINI["dead"]
 
@@ -471,16 +485,18 @@ def call_anthropic(prompt, cfg, key):
     return "\n".join(t for t in texts if t).strip()
 
 
-def fallback_briefing(data):
-    """LLM 키가 없을 때: 데이터만으로 표 중심 브리핑"""
-    lines = ["## ⏱ 시세 요약 (LLM 미설정 — 데이터만 표시)\n"]
+def fallback_briefing(data, reason="LLM 미설정"):
+    """LLM 키가 없거나 호출이 실패했을 때: 데이터만으로 표 중심 브리핑"""
+    lines = [f"## ⏱ 시세 요약 ({reason} — 데이터만 표시)\n"]
     lines.append("| 구분 | 종가 | 등락 | 기준일 |\n|---|---|---|---|")
     for group in ("indices", "watchlist_us", "watchlist_kr"):
         for q in data[group]:
             when = q.get("date", "")
             if q.get("lagging"):
                 when += f" (최신 {q.get('expected_date')} 세션 미수신)"
-            lines.append(f"| {q['name']} | {q['close']:,} | {q['change_pct']:+.2f}% | {when} |")
+            c = q["close"]
+            close = f"{c:,.0f}" if float(c).is_integer() else f"{c:,.2f}"  # 한국 종가 175,500.0 → 175,500
+            lines.append(f"| {q['name']} | {close} | {q['change_pct']:+.2f}% | {when} |")
     lines.append("\n## 주요 헤드라인\n")
     for n in data["news"][:15]:
         lines.append(f"- [{n['title']}]({n['link']})")
@@ -553,7 +569,8 @@ def main():
 
     body, engine = run_llm(prompt, cfg)
     if body is None:
-        body = fallback_briefing(data)
+        has_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+        body = fallback_briefing(data, "AI 분석 일시 실패" if has_key else "LLM 미설정")
     else:
         body = append_evidence_references(body, evidence)
     print(f"engine: {engine}, evidence: {len(evidence)}")
