@@ -80,7 +80,7 @@
           var t = (td.textContent || "").trim();
           if (numeric) td.classList.add("num");
           var m = CHG.exec(t);
-          if (m) td.classList.add(m[1] === "+" ? "up" : "down");
+          if (m && parseFloat(t.replace(/[^\d.]/g, "")) !== 0) td.classList.add(m[1] === "+" ? "up" : "down");
         });
         var th = table.querySelectorAll("thead th")[c];
         if (numeric && th) th.classList.add("num");
