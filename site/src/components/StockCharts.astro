@@ -36,9 +36,9 @@ const charts = TARGETS.map(({ ticker, name }) => {
     name, ticker, last: last[1], change, asof: last[0],
     series: [
       { name: "종가", color: "var(--text)", data: tail(pricePts(arr)), width: 2 },
-      { name: "SMA20", color: "#e0a13a", data: tail(smaPts(arr, 20)), width: 1 },
-      { name: "SMA60", color: "#3a82e0", data: tail(smaPts(arr, 60)), width: 1 },
-      { name: "SMA120", color: "#9a5ae0", data: tail(smaPts(arr, 120)), width: 1 },
+      { name: "SMA20", color: "#d97706", data: tail(smaPts(arr, 20)), width: 1 },
+      { name: "SMA60", color: "#11977b", data: tail(smaPts(arr, 60)), width: 1 },
+      { name: "SMA120", color: "#7c5ce6", data: tail(smaPts(arr, 120)), width: 1 },
     ],
   };
 }).filter(Boolean) as any[];
@@ -53,24 +53,24 @@ const krw = (n: number) => Math.round(n).toLocaleString("ko-KR");
 
 {show && (
   <section class="charts-wrap" id="charts">
-    <div class="eyebrow"><span class="tag">CHART</span> 반도체 양대 추이 (가격·이동평균) <span class="line"></span></div>
+    <h2 class="eyebrow">반도체 양대 추이 <small>가격·이동평균</small> <span class="line"></span></h2>
     <div class="charts-grid">
       {charts.map((c) => (
-        <section class="card sc-card" data-reveal>
+        <section class="card sc-card" aria-label={`${c.name} 가격과 이동평균`}>
           <header class="sc-head">
-            <span class="sc-name"><CandlestickChart size={14} aria-hidden="true" /> {c.name}</span>
+            <h3 class="sc-name">{c.name}</h3>
             <span class={`sc-price ${tone(c.change)}`}>{krw(c.last)} <b>{fmtPct(c.change)}</b></span>
           </header>
           <div class="sc-tools">
             <div class="sc-legend">
               <span><i style="background:var(--text)"></i>종가</span>
-              <span><i style="background:#e0a13a"></i>20일</span>
-              <span><i style="background:#3a82e0"></i>60일</span>
-              <span><i style="background:#9a5ae0"></i>120일</span>
+              <span><i style="background:#d97706"></i>20일</span>
+              <span><i style="background:#11977b"></i>60일</span>
+              <span><i style="background:#7c5ce6"></i>120일</span>
             </div>
             <div class="sc-ranges" role="group" aria-label="차트 기간">
               {["1M", "3M", "6M", "1Y"].map((r) => (
-                <button type="button" class:list={["rg", { active: r === "6M" }]} data-range={r} data-chart={c.id}>{r}</button>
+                <button type="button" class:list={["rg", { active: r === "6M" }]} aria-pressed={r === "6M" ? "true" : "false"} data-range={r} data-chart={c.id}>{r}</button>
               ))}
             </div>
           </div>
@@ -110,7 +110,7 @@ const krw = (n: number) => Math.round(n).toLocaleString("ko-KR");
         grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
         rightPriceScale: { borderVisible: false },
         timeScale: { borderVisible: false },
-        crosshair: { horzLine: { labelBackgroundColor: "#888" }, vertLine: { labelBackgroundColor: "#888" } },
+        crosshair: { horzLine: { labelBackgroundColor: "#5f6f80" }, vertLine: { labelBackgroundColor: "#5f6f80" } },
         localization: { priceFormatter: (v: number) => Math.round(v).toLocaleString("ko-KR") },
       });
       for (const s of cfg.series) {
@@ -139,7 +139,7 @@ const krw = (n: number) => Math.round(n).toLocaleString("ko-KR");
         btn.addEventListener("click", () => {
           const months = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[btn.dataset.range ?? "6M"] ?? 6;
           setRange(months);
-          document.querySelectorAll(`[data-chart="${cfg.id}"]`).forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(`[data-chart="${cfg.id}"]`).forEach((b) => { b.classList.toggle("active", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
         });
       });
       made.push(chart);
@@ -156,26 +156,21 @@ const krw = (n: number) => Math.round(n).toLocaleString("ko-KR");
 <style>
   .charts-wrap { margin: 6px 0 8px; }
   .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 720px) { .charts-grid { grid-template-columns: 1fr; } }
-  .sc-card { padding: 14px 16px; }
-  .sc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-  .sc-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.94rem; }
-  .sc-price { font-family: var(--font-num); font-size: 0.86rem; font-variant-numeric: tabular-nums; color: var(--sub); }
-  .sc-price b { font-weight: 700; }
-  .sc-price.up, .sc-price.up b { color: var(--up); }
-  .sc-price.down, .sc-price.down b { color: var(--down); }
+  @media (max-width: 760px) { .charts-grid { grid-template-columns: 1fr; } }
+  .sc-card { padding: 16px 18px; }
+  .sc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .sc-name { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; }
+  .sc-price { font-size: 0.95rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .sc-price b { margin-left: 4px; font-weight: 800; }
+  .sc-price.up b { color: var(--up); }
+  .sc-price.down b { color: var(--down); }
   .sc-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  .sc-legend { display: flex; flex-wrap: wrap; gap: 11px; }
-  .sc-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--sub); font-weight: 600; }
-  .sc-legend i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
-  .sc-ranges { display: inline-flex; gap: 3px; }
-  .rg {
-    padding: 3px 8px; border: 1px solid var(--border); border-radius: 7px;
-    background: none; color: var(--sub); font-size: 0.7rem; font-weight: 700;
-    cursor: pointer; font-variant-numeric: tabular-nums;
-    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
-  }
-  .rg:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-  .rg.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--card-hover); }
-  .sc-chart { position: relative; height: 240px; }
+  .sc-legend { display: flex; flex-wrap: wrap; gap: 12px; }
+  .sc-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--sub); font-weight: 600; }
+  .sc-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .sc-ranges { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
+  .rg { min-width: 40px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--sub); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+  .rg:hover { color: var(--text); }
+  .rg.active { color: var(--text); background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .sc-chart { position: relative; height: 250px; }
 </style>

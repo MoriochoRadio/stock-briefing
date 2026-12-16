@@ -14,11 +14,28 @@ for (const b of all) {
   (byMonth[month] ??= []).push(b);
 }
 const months = Object.keys(byMonth).sort().reverse();
+
+// 월 달력: 1일의 요일만큼 비우고, 브리핑이 있는 날만 링크로 만든다 (없는 날도 칸은 남겨 흐름이 보이게).
+const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
+function calendar(month: string) {
+  const [y, mo] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, mo - 1, 1));
+  const lead = (first.getUTCDay() + 6) % 7; // 월요일 시작
+  const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const have = new Set(byMonth[month].map((b) => b.id));
+  const cells: { day: number; id: string; has: boolean; weekend: boolean }[] = [];
+  for (let d = 1; d <= days; d++) {
+    const id = `${month}-${String(d).padStart(2, "0")}`;
+    const wd = (lead + d - 1) % 7;
+    cells.push({ day: d, id, has: have.has(id), weekend: wd >= 5 });
+  }
+  const trail = (7 - ((lead + days) % 7)) % 7;
+  return { lead, trail, cells, label: `${y}년 ${mo}월` };
+}
 ---
 
 <Base title="아카이브 — 아침 시장 브리핑">
   <header class="hero">
-    <p class="hero-eyebrow">아카이브</p>
     <h1 class="hero-date">브리핑 아카이브</h1>
     <p class="hero-sum">지난 브리핑을 월별로 모았습니다. 총 {all.length}건.</p>
   </header>
@@ -31,35 +48,40 @@ const months = Object.keys(byMonth).sort().reverse();
       <p class="empty-sub">첫 워크플로 실행 후 날짜별 브리핑이 여기에 쌓입니다.</p>
     </div>
   )}
-  {months.map((m) => (
-    <section>
-      <div class="eyebrow"><span class="tag">{m}</span> <span class="line"></span></div>
-      <div class="grid">
-        {byMonth[m].map((b, i) => (
-          <a class="card card-lift day" data-reveal data-glow style={`--i:${i}`} href={`${base}briefings/${b.id}/`}>
-            <time datetime={b.id}>{b.id.slice(8)}일</time>
-          </a>
-        ))}
-      </div>
-    </section>
-  ))}
+  {months.map((m) => {
+    const cal = calendar(m);
+    return (
+      <section class="month" aria-labelledby={`m-${m}`}>
+        <h2 class="eyebrow" id={`m-${m}`}>{cal.label} <small>{byMonth[m].length}건</small> <span class="line"></span></h2>
+        <div class="cal" role="list">
+          {WEEK.map((w, i) => <span class:list={["wd", { weekend: i >= 5 }]} aria-hidden="true">{w}</span>)}
+          {Array.from({ length: cal.lead }).map(() => <span class="pad" aria-hidden="true"></span>)}
+          {cal.cells.map((c) =>
+            c.has ? (
+              <a class="day has" role="listitem" href={`${base}briefings/${c.id}/`} aria-label={`${cal.label} ${c.day}일 브리핑`}>
+                <time datetime={c.id}>{c.day}</time>
+              </a>
+            ) : (
+              <span class:list={["day", { weekend: c.weekend }]} aria-hidden="true">{c.day}</span>
+            )
+          )}
+          {Array.from({ length: cal.trail }).map(() => <span class="pad" aria-hidden="true"></span>)}
+        </div>
+      </section>
+    );
+  })}
 </Base>
 
 <style>
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 8px;
-  }
-  .day {
-    text-align: center;
-    padding: 12px 6px;
-    text-decoration: none;
-    color: var(--text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .day:hover { color: var(--accent); }
+  .month { margin-bottom: 8px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; max-width: 560px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); }
+  .wd { padding: 6px 0; background: var(--bg-soft); color: var(--sub); font-size: 0.8rem; font-weight: 700; text-align: center; }
+  .pad { background: var(--card); }
+  .day { display: flex; align-items: center; justify-content: center; min-height: 46px; background: var(--card); color: color-mix(in srgb, var(--sub) 60%, var(--card)); font-size: 0.9rem; font-weight: 600; }
+  .day.weekend, .wd.weekend { color: color-mix(in srgb, var(--sub) 45%, var(--card)); }
+  .day.has { color: var(--accent); background: var(--accent-soft); font-weight: 800; text-decoration: none; transition: background-color .15s; }
+  .day.has:hover { background: var(--accent); color: var(--accent-ink); }
+  .day.has:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .empty { padding: 26px 22px; }
   .empty p { margin: 0 0 4px; }
   .empty-sub { color: var(--sub); font-size: 0.88rem; }

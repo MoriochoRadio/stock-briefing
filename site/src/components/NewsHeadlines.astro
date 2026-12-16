@@ -12,7 +12,7 @@ function shortDate(pub: string) {
 ---
 
 {items.length > 0 && (
-  <section class="card news" data-reveal>
+  <section class="card news">
     <ul class="news-list">
       {items.map((n) => (
         <li class="news-item">
@@ -46,7 +46,7 @@ function shortDate(pub: string) {
   .news-link:hover .news-title { color: var(--accent); }
   .news-cat {
     flex-shrink: 0;
-    font-size: 0.66rem;
+    font-size: .76rem;
     font-weight: 800;
     letter-spacing: 0.02em;
     color: var(--accent);
@@ -71,7 +71,7 @@ function shortDate(pub: string) {
     gap: 4px;
     flex-shrink: 0;
     color: var(--sub);
-    font-size: 0.74rem;
+    font-size: .76rem;
     font-weight: 600;
     white-space: nowrap;
   }

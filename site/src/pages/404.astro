@@ -17,40 +17,13 @@ import { ArrowLeft } from "@lucide/astro";
 </Base>
 
 <style>
-  .nf {
-    margin-top: 40px;
-    padding: 48px 28px;
-    text-align: center;
-  }
-  .code {
-    margin: 0;
-    font-family: "Space Grotesk", sans-serif;
-    font-size: 3.4rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  h1 { margin: 6px 0 8px; font-size: 1.25rem; }
-  .sub { margin: 0 0 22px; color: var(--sub); font-size: 0.92rem; }
+  .nf { margin-top: 40px; padding: 40px 28px; text-align: center; }
+  .code { margin: 0; color: var(--sub); font-size: 3.2rem; font-weight: 800; letter-spacing: -0.02em; }
+  h1 { margin: 6px 0 8px; font-size: 1.3rem; }
+  .sub { margin: 0 0 22px; color: var(--sub); font-size: 0.94rem; }
   .links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 9px 16px;
-    border-radius: 11px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #fff;
-    text-decoration: none;
-    font-weight: 700;
-    font-size: 0.88rem;
-  }
-  .btn.ghost {
-    background: var(--card);
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
+  .btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 700; font-size: 0.92rem; }
+  .btn.ghost { background: var(--card); color: var(--text); border-color: var(--border); }
+  .btn:hover { filter: brightness(1.05); }
+  .btn.ghost:hover { background: var(--card-hover); }
 </style>

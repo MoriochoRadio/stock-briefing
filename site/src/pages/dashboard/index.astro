@@ -57,12 +57,11 @@ const staleNote = [["us", "미국"], ["kr", "한국"]]
   .map(([k, name]) => `${name} 섹터는 ${sx[`${k}AsOf`]} 기준`)
   .join(" · ");
 const tvAttr = (item) =>
-  item.tv ? { "data-tv": item.tv, "data-name": item.name, role: "button", tabindex: "0", title: `${item.name} 실시간 차트` } : {};
+  item.tv ? { "data-tv": item.tv, "data-name": item.name, role: "button", tabindex: "0", "aria-label": `${item.name} 실시간 차트 열기` } : {};
 ---
 
 <Base title="마켓 대시보드 — 아침 시장 브리핑">
   <header class="hero">
-    <p class="hero-eyebrow">대시보드</p>
     <h1 class="hero-date">마켓 대시보드</h1>
     <p class="hero-sum">
       {asOf} 기준{staleNote && <> ({staleNote})</>} · 시장 전반을 한 화면에.
@@ -74,7 +73,7 @@ const tvAttr = (item) =>
 
   <div class="bento">
     {fng && (
-      <section class="card bento-tile t-fng" data-reveal data-glow>
+      <section class="card bento-tile t-fng">
         <span class="tile-cap"><Gauge size={14} /> 공포·탐욕 <span class="muted">미국 · CNN</span></span>
         <div class={`fng-big ${fngTone}`}>{fng.score}<em>{fng.label}</em></div>
         <div class="fng-track"><span class="fng-marker" style={`--p:${fng.score}%`}></span></div>
@@ -83,7 +82,7 @@ const tvAttr = (item) =>
     )}
 
     {total.count > 0 && (
-      <section class="card bento-tile t-total" data-reveal data-glow>
+      <section class="card bento-tile t-total">
         <span class="tile-cap"><Activity size={14} /> 시장 총합</span>
         {(() => { const Icon = ToneIcon(total.tone); return (
           <div class={`total-label ${total.tone}`}><Icon size={20} /> {total.label}</div>
@@ -92,11 +91,11 @@ const tvAttr = (item) =>
           <span class="seg up" style={`--w:${total.upPct}%`}></span>
           <span class="seg down" style={`--w:${total.downPct}%`}></span>
         </div>
-        <div class="tile-meta"><span class="up">{total.ups}↑</span> <span class="down">{total.downs}↓</span> · 평균 {avgText(total.avg)}</div>
+        <div class="tile-meta">상승 <span class="up">{total.ups}</span> · 하락 <span class="down">{total.downs}</span> · 평균 {avgText(total.avg)}</div>
       </section>
     )}
 
-    <section class="card bento-tile t-idx" data-reveal>
+    <section class="card bento-tile t-idx">
       <span class="tile-cap">지수 스냅샷</span>
       <div class="idx-list">
         {indices.map((ix) => (
@@ -115,14 +114,14 @@ const tvAttr = (item) =>
       </div>
     </section>
 
-    <section class="card bento-tile t-watch" data-reveal>
-      <span class="tile-cap">관심종목 <span class="muted">클릭 → 실시간 차트</span></span>
+    <section class="card bento-tile t-watch">
+      <span class="tile-cap">관심종목 <span class="muted">눌러서 실시간 차트</span></span>
       <div class="w-list">
         {watchCards.map((w) => (
           <div class={`w-row${w.tv ? " clickable" : ""}`} {...tvAttr(w)}>
-            <span class="w-name">{w.name}{w.tv && <LineChart size={12} class="w-hint" />}</span>
+            <span class="w-name">{w.name}{w.tv && <LineChart size={14} class="w-hint" aria-hidden="true" />}</span>
             {w.r ? (
-              <span class="w-range" title={`52주 ${fmtNum(w.r.lo)} ~ ${fmtNum(w.r.hi)}`}><i class={`w-dot ${w.tone}`} style={`left:${w.r.pos.toFixed(1)}%`}></i></span>
+              <span class="w-range" aria-label={`52주 ${fmtNum(w.r.lo)} ~ ${fmtNum(w.r.hi)}`}><i class={`w-dot ${w.tone}`} style={`left:${w.r.pos.toFixed(1)}%`}></i></span>
             ) : (
               <span class="w-range empty"></span>
             )}
@@ -133,8 +132,8 @@ const tvAttr = (item) =>
       </div>
     </section>
 
-    <section class="card bento-tile t-groups" data-reveal>
-      <span class="tile-cap">분위기 — 그룹별</span>
+    <section class="card bento-tile t-groups">
+      <span class="tile-cap">그룹별 분위기</span>
       <div class="g4">
         {groups.map((g) => {
           const Icon = ToneIcon(g.s.tone);
@@ -154,7 +153,7 @@ const tvAttr = (item) =>
       </div>
     </section>
 
-    <section class="card bento-tile t-heat" data-reveal>
+    <section class="card bento-tile t-heat">
       <div class="tile-head">
         <span class="tile-cap">분야별 히트맵</span>
         <span class="ms-legend">약세 <i class="lg-bar"></i> 강세</span>
@@ -162,8 +161,7 @@ const tvAttr = (item) =>
       <SectorHeatmap us={us} kr={kr} bare />
     </section>
   </div>
-
-  <div class="eyebrow"><span class="tag">TREND</span> 지수 추이 <span class="line"></span></div>
+  <h2 class="eyebrow">지수 추이 <span class="line"></span></h2>
   <MarketChart />
 </Base>
 
@@ -186,12 +184,12 @@ const tvAttr = (item) =>
     gap: 14px;
     margin-top: 6px;
   }
-  .bento-tile { padding: 16px 18px; display: flex; flex-direction: column; }
+  .bento-tile { padding: 16px 18px; display: flex; flex-direction: column; min-width: 0; }
   .t-fng { grid-column: span 2; }
   .t-total { grid-column: span 2; }
   .t-idx { grid-column: span 2; }
   .t-watch { grid-column: span 3; }
-  .t-groups { grid-column: span 3; }
+  .t-groups { grid-column: span 3; align-self: start; }
   .t-heat { grid-column: span 6; }
   @media (max-width: 820px) {
     .bento { grid-template-columns: repeat(2, 1fr); }
@@ -207,13 +205,14 @@ const tvAttr = (item) =>
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.8rem;
+    font-size: 0.98rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     color: var(--text);
     margin-bottom: 12px;
   }
-  .tile-cap .muted { color: var(--sub); font-weight: 600; font-size: 0.72rem; }
+  .tile-cap .muted { color: var(--sub); font-weight: 600; font-size: .8rem; }
+  .tile-cap :global(svg) { color: var(--sub); }
   .tile-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
   .tile-head .tile-cap { margin-bottom: 0; }
 
@@ -236,7 +235,8 @@ const tvAttr = (item) =>
     align-items: center;
     gap: 10px;
     padding: 7px 8px;
-    border-radius: 9px;
+    min-height: 40px;
+    border-radius: 6px;
     transition: background-color 0.15s ease;
   }
   .idx-row.clickable { cursor: pointer; }
@@ -261,7 +261,8 @@ const tvAttr = (item) =>
     align-items: center;
     gap: 10px;
     padding: 8px;
-    border-radius: 9px;
+    min-height: 40px;
+    border-radius: 6px;
     transition: background-color 0.15s ease;
   }
   .w-row.clickable { cursor: pointer; }
@@ -269,9 +270,10 @@ const tvAttr = (item) =>
   .w-row.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .w-name { display: inline-flex; align-items: center; gap: 4px; font-size: 0.84rem; font-weight: 700; }
   .w-hint { color: var(--sub); }
-  .w-range { position: relative; height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--down), color-mix(in srgb, var(--sub) 40%, transparent), var(--up)); opacity: 0.85; }
+  .w-range { position: relative; height: 3px; border-radius: 2px; background: var(--border); }
   .w-range.empty { opacity: 0; }
-  .w-dot { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--text); border: 2px solid var(--card); transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  .w-dot { position: absolute; top: 50%; width: 3px; height: 11px; border-radius: 1px; background: var(--text); transform: translate(-50%, -50%); }
+  .w-dot.up { background: var(--up); } .w-dot.down { background: var(--down); }
   .w-close { font-size: 0.84rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .w-chg { font-size: 0.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
   .w-chg.up { color: var(--up); }
@@ -279,9 +281,11 @@ const tvAttr = (item) =>
   .w-chg.flat { color: var(--sub); }
 
   /* 그룹 분위기 */
-  .g4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 13px 16px; }
+  .g4 { display: grid; grid-template-columns: 1fr; gap: 0; }
+  .g4-cell { padding: 10px 0; border-top: 1px solid var(--border-soft); }
+  .g4-cell:first-child { border-top: 0; padding-top: 0; }
   .g4-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
-  .g4-name { font-size: 0.8rem; font-weight: 700; color: var(--sub); }
+  .g4-name { font-size: 0.9rem; font-weight: 700; color: var(--text); }
   .g4-label { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8rem; font-weight: 800; }
   .g4-label.up { color: var(--up); }
   .g4-label.down { color: var(--down); }

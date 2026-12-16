@@ -22,7 +22,7 @@ const { Content } = await render(entry);
 ---
 
 <Base title={`아침 시장 브리핑 — ${entry.id}`} description={`${entry.id} 미국·한국 증시 아침 브리핑`}>
-  <div class="eyebrow"><span class="tag">BRIEFING</span> <time datetime={entry.id}>{entry.id}</time> <span class="line"></span></div>
+  <p class="eyebrow b-date"><time datetime={entry.id}>{entry.id}</time> 브리핑 <span class="line"></span></p>
   <BriefingArticle>
     <Content />
   </BriefingArticle>
@@ -69,7 +69,7 @@ const { Content } = await render(entry);
   }
   .pg:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); }
   .pg span { display: inline-flex; flex-direction: column; line-height: 1.25; }
-  .pg small { color: var(--sub); font-size: 0.68rem; font-weight: 600; }
+  .pg small { color: var(--sub); font-size: .76rem; font-weight: 600; }
   .pg.next { text-align: right; }
   .pg.home { border: none; background: none; color: var(--accent); font-size: 0.85rem; }
   .pg.ghost { visibility: hidden; padding: 0; border: none; }

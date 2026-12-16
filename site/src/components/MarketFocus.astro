@@ -1,7 +1,7 @@
 ---
 import intraday from "../data/intraday.json";
 import sentiment from "../data/sentiment.json";
-import { ArrowUpRight, BellRing, Bookmark, ChartNoAxesCombined, Radar, Sparkles, Star } from "@lucide/astro";
+import { ArrowRight, ArrowUpRight, Bookmark, Clock, Star } from "@lucide/astro";
 
 const data = intraday as any;
 const snaps = data?.snapshots ?? [];
@@ -72,18 +72,17 @@ const asOf = latest ? `${latest.label} ${latest.time} KST` : "최신 스냅샷 �
 ---
 
 {cards.length > 0 && (
-  <section class="focus-shell" id="focus" aria-label="시장 포커스" data-reveal>
+  <section class="focus-shell card" id="focus" aria-labelledby="focus-title">
     <header class="focus-head">
       <div>
-        <p class="focus-cap"><Radar size={14} /> MARKET FOCUS</p>
-        <h2>오늘, 먼저 볼 관찰 신호</h2>
+        <h2 id="focus-title">오늘, 먼저 볼 관찰 신호</h2>
         <p>시세·기술 지표·시장 온도를 한 화면에 묶었습니다. <b>매매 신호가 아닌 관찰 우선순위</b>입니다.</p>
       </div>
       <div class="focus-actions">
         <button class="focus-filter" type="button" aria-pressed="false" data-focus-filter>
-          <Bookmark size={14} /> 나의 고정 종목만
+          <Bookmark size={15} aria-hidden="true" /> 나의 고정 종목만
         </button>
-        <a href="#intraday" class="focus-link">장중 해설 <ArrowUpRight size={14} /></a>
+        <a href="#intraday" class="focus-link">장중 해설 <ArrowUpRight size={15} aria-hidden="true" /></a>
       </div>
     </header>
 
@@ -91,28 +90,25 @@ const asOf = latest ? `${latest.label} ${latest.time} KST` : "최신 스냅샷 �
       {cards.map((card, i) => (
         <article class:list={["focus-card", card.signal.tone]} data-focus-card data-ticker={card.id} style={`--i:${i}`}>
           <div class="focus-card-top">
-            <span class="focus-kicker">{card.kicker}</span>
+            <h3>{card.name}</h3>
             {card.id !== "market-compass" && (
               <button class="pin" type="button" data-pin={card.id} aria-label={`${card.name} 고정 종목에 추가`} aria-pressed="false" title="고정 종목에 추가">
-                <Star size={15} />
+                <Star size={18} aria-hidden="true" />
               </button>
             )}
           </div>
-          <div class="focus-title-row">
-            <h3>{card.name}</h3>
-            {typeof card.change === "number" && <strong class={tone(card.change)}>{pct(card.change)}</strong>}
-          </div>
-          <p class="focus-signal"><Sparkles size={14} /> <b>{card.signal.label}</b><span>{card.signal.desc}</span></p>
+          <p class="focus-signal"><b class={`sig ${card.signal.tone}`}>{card.signal.label}</b>{typeof card.change === "number" && <strong class={tone(card.change)}>{card.id === "market-compass" ? "미국 반도체 평균 " : "당일 "}{pct(card.change)}</strong>}</p>
+          <p class="focus-desc">{card.signal.desc}</p>
           <ul class="focus-detail">
             {card.details.map((detail) => <li>{detail}</li>)}
           </ul>
-          <a href={card.href} class="focus-more">세부 데이터 보기 <ChartNoAxesCombined size={14} /></a>
+          <a href={card.href} class="focus-more">세부 데이터 보기 <ArrowRight size={15} aria-hidden="true" /></a>
         </article>
       ))}
     </div>
 
     <footer class="focus-foot">
-      <BellRing size={14} /> <span>{asOf} 기준 · 별표를 누르면 이 브라우저에만 고정 종목이 저장됩니다.</span>
+      <Clock size={14} aria-hidden="true" /> <span>{asOf} 기준 · 별표를 누르면 이 브라우저에만 고정 종목이 저장됩니다.</span>
     </footer>
   </section>
 )}
@@ -165,49 +161,47 @@ const asOf = latest ? `${latest.label} ${latest.time} KST` : "최신 스냅샷 �
 </script>
 
 <style>
-  .focus-shell {
-    position: relative; overflow: hidden; margin: 16px 0 24px; padding: 22px;
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); border-radius: calc(var(--radius) + 2px);
-    background:
-      radial-gradient(80% 120% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
-      radial-gradient(65% 100% at 100% 100%, color-mix(in srgb, var(--down) 10%, transparent), transparent 58%),
-      var(--card);
-    box-shadow: inset 0 1px 0 var(--hairline), var(--shadow);
-  }
-  .focus-shell::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image: linear-gradient(color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px); background-size: 26px 26px; mask-image: linear-gradient(to bottom, #000, transparent 82%); }
-  .focus-head, .focus-grid, .focus-foot { position: relative; z-index: 1; }
-  .focus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
-  .focus-cap { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--accent); font-family: var(--font-num); font-size: .68rem; font-weight: 800; letter-spacing: .12em; }
-  .focus-head h2 { margin: 0; font-size: clamp(1.18rem, 2.5vw, 1.42rem); letter-spacing: -.03em; }
-  .focus-head p:not(.focus-cap) { max-width: 60ch; margin: 7px 0 0; color: var(--sub); font-size: .84rem; line-height: 1.65; }
+  .focus-shell { margin: 18px 0 24px; padding: 20px 22px; }
+  .focus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+  .focus-head h2 { margin: 0; font-size: 1.2rem; letter-spacing: -0.03em; }
+  .focus-head p { max-width: 60ch; margin: 6px 0 0; color: var(--sub); font-size: 0.88rem; line-height: 1.6; }
   .focus-head p b { color: var(--text); font-weight: 700; }
-  .focus-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-  .focus-filter, .focus-link { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1px solid var(--border); border-radius: 9px; color: var(--sub); background: color-mix(in srgb, var(--bg) 25%, transparent); font-size: .75rem; font-weight: 700; text-decoration: none; cursor: pointer; }
-  .focus-filter[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .focus-link:hover, .focus-filter:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-  .focus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .focus-card { min-width: 0; display: flex; flex-direction: column; padding: 15px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 80%, var(--bg)); box-shadow: inset 0 1px 0 var(--hairline); }
-  .focus-card.up { border-color: color-mix(in srgb, var(--up) 35%, var(--border)); }
-  .focus-card.down { border-color: color-mix(in srgb, var(--down) 35%, var(--border)); }
-  .focus-card.caution { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-  .focus-card-top, .focus-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .focus-kicker { font-family: var(--font-num); color: var(--sub); font-size: .63rem; font-weight: 800; letter-spacing: .1em; }
-  .pin { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; color: var(--sub); background: transparent; cursor: pointer; }
-  .pin:hover, .pin.is-pinned { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .pin.is-pinned svg { fill: currentColor; }
-  .focus-title-row { margin-top: 8px; }
-  .focus-title-row h3 { margin: 0; font-size: 1rem; letter-spacing: -.02em; }
-  .focus-title-row strong { font-family: var(--font-num); font-size: .92rem; font-variant-numeric: tabular-nums; }
-  .focus-title-row strong.up { color: var(--up); }.focus-title-row strong.down { color: var(--down); }.focus-title-row strong.flat { color: var(--sub); }
-  .focus-signal { display: grid; grid-template-columns: auto auto 1fr; align-items: start; gap: 5px; margin: 11px 0; color: var(--sub); font-size: .75rem; line-height: 1.45; }
-  .focus-signal svg { margin-top: 1px; color: var(--accent); }.focus-signal b { color: var(--text); white-space: nowrap; }
+  .focus-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .focus-filter, .focus-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.86rem; font-weight: 700; text-decoration: none; cursor: pointer; transition: border-color .15s, background-color .15s; }
+  .focus-filter:hover, .focus-link:hover { border-color: var(--rule); background: var(--card-hover); }
+  .focus-filter[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent); }
+  .focus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--border); }
+  .focus-card { min-width: 0; display: flex; flex-direction: column; padding: 14px 16px; background: var(--card); }
+  .focus-card[hidden] { display: none; }
+  .focus-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+  .focus-card-top h3 { margin: 0; font-size: 1.04rem; font-weight: 800; letter-spacing: -0.02em; }
+  .pin { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 6px; color: var(--sub); background: transparent; cursor: pointer; }
+  .pin:hover { color: var(--text); background: var(--card-hover); }
+  .pin.is-pinned { color: var(--warn); }
+  .pin.is-pinned :global(svg) { fill: currentColor; }
+  .focus-signal { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin: 8px 0 4px; }
+  .sig { display: inline-flex; align-items: center; gap: 6px; font-size: 0.94rem; font-weight: 800; }
+  .sig::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--sub); }
+  .sig.up::before { background: var(--up); } .sig.down::before { background: var(--down); } .sig.caution::before { background: var(--warn); }
+  .sig.up, .sig.down, .sig.caution, .sig.flat { color: var(--text); }
+  .focus-signal strong { font-size: 0.92rem; font-weight: 800; white-space: nowrap; }
+  .focus-signal strong.up { color: var(--up); } .focus-signal strong.down { color: var(--down); } .focus-signal strong.flat { color: var(--sub); }
+  .focus-desc { margin: 0 0 10px; color: var(--sub); font-size: 0.84rem; line-height: 1.5; }
   .focus-detail { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
-  .focus-detail li { padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px; color: var(--sub); font-family: var(--font-num); font-size: .66rem; font-variant-numeric: tabular-nums; }
-  .focus-more { display: inline-flex; align-items: center; gap: 5px; width: fit-content; margin-top: auto; padding-top: 14px; color: var(--accent); font-size: .74rem; font-weight: 800; text-decoration: none; }
-  .focus-more:hover { text-decoration: underline; }.focus-more svg { transition: transform .15s ease; }.focus-more:hover svg { transform: translate(2px,-2px); }
-  .focus-foot { display: flex; align-items: center; gap: 6px; margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--border); color: var(--sub); font-size: .71rem; }
-  .focus-foot svg { flex: none; color: var(--accent); }
-  @media (max-width: 760px) { .focus-head { flex-direction: column; }.focus-actions { justify-content: flex-start; }.focus-grid { grid-template-columns: 1fr; }.focus-card { min-height: 0; }.focus-more { margin-top: 12px; } }
-  @media (max-width: 460px) { .focus-shell { padding: 17px; }.focus-actions { width: 100%; }.focus-filter, .focus-link { flex: 1; justify-content: center; }.focus-foot { align-items: flex-start; } }
-  @media (prefers-reduced-motion: reduce) { .focus-more svg { transition: none; } }
+  .focus-detail li { padding: 2px 8px; border-radius: 4px; background: var(--bg-soft); color: var(--text); font-size: 0.8rem; font-weight: 600; }
+  .focus-more { display: inline-flex; align-items: center; gap: 5px; width: fit-content; min-height: 40px; margin-top: auto; padding-top: 8px; color: var(--accent); font-size: 0.86rem; font-weight: 700; text-decoration: none; }
+  .focus-more:hover { text-decoration: underline; }
+  .focus-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--sub); font-size: 0.8rem; }
+  .focus-foot :global(svg) { flex: none; }
+  @media (max-width: 760px) {
+    .focus-head { flex-direction: column; }
+    .focus-actions { justify-content: flex-start; }
+    .focus-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 460px) {
+    .focus-shell { padding: 16px; }
+    .focus-actions { width: 100%; }
+    .focus-filter, .focus-link { flex: 1; justify-content: center; }
+    .focus-foot { align-items: flex-start; }
+  }
 </style>

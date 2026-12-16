@@ -1,6 +1,6 @@
 ---
 import historyData from "../data/history.json";
-import { BellRing, BookmarkCheck, ChartNoAxesCombined, RotateCcw, SlidersHorizontal, Sparkles, Target } from "@lucide/astro";
+import { BellRing, BookmarkCheck, Info, RotateCcw } from "@lucide/astro";
 
 const history = historyData as any[];
 const latest = history.at(-1) ?? null;
@@ -20,18 +20,17 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
 ---
 
 {quotes.length > 0 && (
-  <section class="workspace" id="workspace" data-workspace data-reveal aria-labelledby="workspace-title">
+  <section class="workspace card" id="workspace" data-workspace aria-labelledby="workspace-title">
     <header class="workspace-head">
       <div>
-        <p class="workspace-cap"><Target size={14} /> PERSONAL WORKSPACE</p>
         <h2 id="workspace-title">나의 관찰 데스크</h2>
         <p>관심 종목과 변동폭 기준을 직접 정하고, 수집된 과거 기록에서 기간 성과를 비교하세요. 설정은 <b>이 브라우저에만 저장</b>됩니다.</p>
       </div>
-      <div class="workspace-status"><BookmarkCheck size={15} /> <span data-ws-count>기본 3종목</span></div>
+      <div class="workspace-status"><BookmarkCheck size={15} aria-hidden="true" /> <span data-ws-count>기본 3종목</span></div>
     </header>
 
-    <div class="workspace-control card">
-      <div class="control-title"><SlidersHorizontal size={15} /><span>관찰 규칙</span><small>알림을 보내지 않으며, 화면에서만 관찰 신호를 표시합니다.</small></div>
+    <div class="workspace-control">
+      <div class="control-title"><h3>관찰 기준</h3><small>알림을 보내지 않으며, 화면에서만 관찰 신호를 표시합니다.</small></div>
       <div class="control-grid">
         <label class="select-field">기록 비교 기간
           <select data-ws-period aria-label="기록 비교 기간">
@@ -43,7 +42,7 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
         <label class="range-field" for="ws-threshold">당일 변동폭 관찰 기준
           <span><input id="ws-threshold" data-ws-threshold type="range" min="1" max="8" step="0.5" value="3" /><output data-ws-threshold-output>±3.0%</output></span>
         </label>
-        <button type="button" class="reset-button" data-ws-reset><RotateCcw size={14} /> 기본값 복원</button>
+        <button type="button" class="reset-button" data-ws-reset><RotateCcw size={15} aria-hidden="true" /> 기본값 복원</button>
       </div>
     </div>
 
@@ -57,7 +56,7 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
 
     <div class="workspace-summary">
       <div><span>현재 기록</span><strong>{latest.date}</strong></div>
-      <p><Sparkles size={14} /> 기간 성과는 선택 기간 전후의 <b>수집 종가</b>를 비교합니다. 공휴일·주말의 중복 기록은 같은 가격으로 나타날 수 있습니다.</p>
+      <p>기간 성과는 선택 기간 전후의 <b>수집 종가</b>를 비교합니다. 공휴일·주말의 중복 기록은 같은 가격으로 나타날 수 있습니다.</p>
     </div>
 
     <div class="workspace-grid" data-ws-grid aria-live="polite">
@@ -77,7 +76,7 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
       ))}
     </div>
     <p class="workspace-empty" data-ws-empty hidden>선택한 관찰 종목이 없습니다. 위의 종목 버튼을 눌러 데스크에 추가하세요.</p>
-    <footer class="workspace-foot"><ChartNoAxesCombined size={14} /> 수익률·변동폭 표시는 분석용 정보이며, 매수·매도 권유나 자동 알림이 아닙니다.</footer>
+    <footer class="workspace-foot"><Info size={14} aria-hidden="true" /> 수익률·변동폭 표시는 분석용 정보이며, 매수·매도 권유나 자동 알림이 아닙니다.</footer>
     <script type="application/json" id="workspace-history" set:html={JSON.stringify(seriesPayload)} />
   </section>
 )}
@@ -174,13 +173,65 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
 </script>
 
 <style>
-  .workspace { position: relative; margin: 18px 0 26px; padding: 22px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border)); border-radius: calc(var(--radius) + 2px); background: linear-gradient(130deg, color-mix(in srgb, var(--accent) 10%, var(--card)), var(--card) 58%, color-mix(in srgb, #3a82e0 10%, var(--card))); box-shadow: inset 0 1px 0 var(--hairline), var(--shadow); }
-  .workspace::after { content:""; position:absolute; inset:auto -30px -70px auto; width:240px; height:240px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%); pointer-events:none; }.workspace > * { position:relative; z-index:1; }
-  .workspace-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:16px; }.workspace-cap { display:inline-flex; align-items:center; gap:6px; margin:0 0 5px; color:var(--accent); font-family:var(--font-num); font-size:.67rem; font-weight:800; letter-spacing:.12em; }.workspace h2 { margin:0; font-size:clamp(1.18rem,2.5vw,1.42rem); letter-spacing:-.03em; }.workspace-head p:not(.workspace-cap) { max-width:65ch; margin:7px 0 0; color:var(--sub); font-size:.83rem; line-height:1.65; }.workspace-head p b { color:var(--text); }.workspace-status { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 10px; border:1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius:999px; color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, transparent); font-size:.74rem; font-weight:800; }
-  .workspace-control { padding:13px 15px; margin-bottom:10px; border-color:var(--border); background:color-mix(in srgb, var(--bg) 33%, var(--card)); }.control-title { display:flex; align-items:center; gap:6px; color:var(--text); font-size:.83rem; font-weight:800; }.control-title svg { color:var(--accent); }.control-title small { margin-left:auto; color:var(--sub); font-size:.69rem; font-weight:500; }.control-grid { display:grid; grid-template-columns:minmax(150px,.85fr) minmax(220px,1.35fr) auto; align-items:end; gap:13px; margin-top:10px; }.select-field,.range-field { display:grid; gap:5px; color:var(--sub); font-size:.71rem; font-weight:700; }.select-field select { height:34px; padding:0 8px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--card); font:inherit; }.range-field span { display:grid; grid-template-columns:1fr auto; align-items:center; gap:9px; }.range-field input { width:100%; accent-color:var(--accent); }.range-field output { min-width:42px; color:var(--accent); font-family:var(--font-num); font-size:.78rem; font-weight:800; text-align:right; }.reset-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 10px; border:1px solid var(--border); border-radius:8px; color:var(--sub); background:transparent; font-size:.72rem; font-weight:700; cursor:pointer; }.reset-button:hover { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 44%, var(--border)); }
-  .ticker-picker { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }.ticker-option { display:inline-flex; align-items:baseline; gap:5px; padding:6px 9px; border:1px solid var(--border); border-radius:999px; color:var(--sub); background:color-mix(in srgb, var(--card) 80%, transparent); font-size:.73rem; font-weight:700; cursor:pointer; }.ticker-option small { color:inherit; opacity:.72; font-family:var(--font-num); font-size:.62rem; }.ticker-option:hover,.ticker-option[aria-pressed="true"] { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 55%, var(--border)); background:color-mix(in srgb, var(--accent) 12%, transparent); }.ticker-option:focus-visible,.reset-button:focus-visible,.select-field select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .workspace-summary { display:flex; align-items:center; gap:12px; margin:12px 0 10px; padding:9px 11px; border-left:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 6%, transparent); }.workspace-summary div { display:grid; gap:1px; min-width:92px; }.workspace-summary div span { color:var(--sub); font-size:.65rem; }.workspace-summary div strong { color:var(--text); font-family:var(--font-num); font-size:.8rem; }.workspace-summary p { display:flex; align-items:flex-start; gap:5px; margin:0; color:var(--sub); font-size:.71rem; line-height:1.5; }.workspace-summary svg { flex:none; margin-top:1px; color:var(--accent); }.workspace-summary p b { color:var(--text); }
-  .workspace-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(185px,1fr)); gap:9px; }.workspace-card { padding:14px; border:1px solid var(--border); border-radius:13px; background:color-mix(in srgb, var(--card) 90%, var(--bg)); box-shadow:inset 0 1px 0 var(--hairline); }.ws-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }.ws-card-head div { display:grid; gap:2px; }.ws-name { font-size:.9rem; font-weight:800; }.ws-card-head small { color:var(--sub); font-family:var(--font-num); font-size:.64rem; }.ws-card-head strong { font-family:var(--font-num); font-size:.82rem; }.up { color:var(--up)!important; }.down { color:var(--down)!important; }.flat { color:var(--sub)!important; }.ws-close { margin:8px 0 10px; color:var(--text); font-family:var(--font-num); font-size:1.2rem; font-weight:800; letter-spacing:-.02em; }.ws-metrics { display:grid; grid-template-columns:1fr 1fr; gap:5px; }.ws-metrics span { display:grid; gap:2px; padding:6px 7px; border:1px solid var(--border); border-radius:7px; color:var(--sub); font-size:.62rem; }.ws-metrics b { color:var(--text); font-family:var(--font-num); font-size:.74rem; }.ws-alert { display:flex; align-items:flex-start; gap:5px; margin:10px 0 0; padding-top:9px; border-top:1px solid var(--border); color:var(--sub); font-size:.69rem; font-weight:700; line-height:1.45; }.ws-alert svg { flex:none; margin-top:1px; }.workspace-empty { margin:10px 0 0; padding:14px; border:1px dashed var(--border); border-radius:10px; color:var(--sub); font-size:.8rem; text-align:center; }.workspace-foot { display:flex; align-items:flex-start; gap:5px; margin-top:12px; padding-top:11px; border-top:1px solid var(--border); color:var(--sub); font-size:.69rem; line-height:1.5; }.workspace-foot svg { flex:none; margin-top:1px; color:var(--accent); }
-  @media (max-width:720px) { .workspace { padding:17px; }.workspace-head { flex-direction:column; }.control-grid { grid-template-columns:1fr 1fr; }.range-field { grid-column:span 2; }.reset-button { grid-column:span 2; }.control-title { align-items:flex-start; }.control-title small { margin-left:0; }.workspace-summary { align-items:flex-start; flex-direction:column; gap:7px; }.workspace-summary div { display:flex; align-items:center; gap:7px; }.workspace-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @media (max-width:430px) { .workspace-grid { grid-template-columns:1fr; }.control-grid { grid-template-columns:1fr; }.range-field,.reset-button { grid-column:auto; }.workspace-status { align-self:flex-start; } }
+  .workspace { margin: 22px 0 26px; padding: 20px 22px; }
+  .workspace-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .workspace h2 { margin: 0; font-size: 1.2rem; letter-spacing: -0.03em; }
+  .workspace-head p { max-width: 65ch; margin: 6px 0 0; color: var(--sub); font-size: 0.88rem; line-height: 1.6; }
+  .workspace-head p b { color: var(--text); }
+  .workspace-status { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px; border-radius: 6px; color: var(--text); background: var(--bg-soft); font-size: 0.84rem; font-weight: 800; }
+  .workspace-status :global(svg) { color: var(--accent); }
+  .workspace-control { padding: 12px 14px; margin-bottom: 12px; border-radius: 8px; background: var(--bg-soft); }
+  .control-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  .control-title h3 { margin: 0; font-size: 0.94rem; font-weight: 800; }
+  .control-title small { color: var(--sub); font-size: 0.8rem; }
+  .control-grid { display: grid; grid-template-columns: minmax(160px, .85fr) minmax(220px, 1.35fr) auto; align-items: end; gap: 14px; margin-top: 10px; }
+  .select-field, .range-field { display: grid; gap: 5px; color: var(--sub); font-size: 0.8rem; font-weight: 700; }
+  .select-field select { min-height: 40px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.88rem; }
+  .range-field span { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; min-height: 40px; }
+  .range-field input { width: 100%; }
+  .range-field output { min-width: 48px; color: var(--text); font-size: 0.9rem; font-weight: 800; text-align: right; }
+  .reset-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+  .reset-button:hover { border-color: var(--rule); background: var(--card-hover); }
+  .ticker-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .ticker-option { display: inline-flex; align-items: baseline; gap: 6px; min-height: 38px; padding: 0 12px; align-items: center; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: border-color .15s, background-color .15s; }
+  .ticker-option small { color: var(--sub); font-size: 0.76rem; font-weight: 600; }
+  .ticker-option:hover { border-color: var(--rule); background: var(--card-hover); }
+  .ticker-option[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent); }
+  .ticker-option[aria-pressed="true"] small { color: inherit; opacity: .8; }
+  .workspace-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 14px 0 10px; color: var(--sub); }
+  .workspace-summary div { display: inline-flex; align-items: baseline; gap: 6px; }
+  .workspace-summary div span { font-size: 0.8rem; }
+  .workspace-summary div strong { color: var(--text); font-size: 0.9rem; }
+  .workspace-summary p { margin: 0; font-size: 0.82rem; line-height: 1.5; }
+  .workspace-summary p b { color: var(--text); }
+  .workspace-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .workspace-card { padding: 13px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+  .workspace-card[hidden] { display: none; }
+  .ws-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .ws-card-head div { display: grid; gap: 1px; min-width: 0; }
+  .ws-name { font-size: 0.96rem; font-weight: 800; }
+  .ws-card-head small { color: var(--sub); font-size: 0.76rem; }
+  .ws-card-head strong { font-size: 0.92rem; font-weight: 800; white-space: nowrap; }
+  .up { color: var(--up) !important; } .down { color: var(--down) !important; } .flat { color: var(--sub) !important; }
+  .ws-close { margin: 6px 0 10px; color: var(--text); font-size: 1.36rem; font-weight: 800; letter-spacing: -0.02em; }
+  .ws-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; overflow: hidden; border-radius: 6px; background: var(--border); border: 1px solid var(--border); }
+  .ws-metrics span { display: grid; gap: 1px; padding: 6px 8px; background: var(--card); color: var(--sub); font-size: 0.76rem; }
+  .ws-metrics b { color: var(--text); font-size: 0.86rem; }
+  .ws-alert { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--sub); font-size: 0.8rem; font-weight: 600; line-height: 1.45; }
+  .ws-alert :global(svg) { flex: none; margin-top: 2px; }
+  .workspace-empty { margin: 10px 0 0; padding: 14px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--sub); font-size: 0.86rem; text-align: center; }
+  .workspace-foot { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; color: var(--sub); font-size: 0.8rem; line-height: 1.5; }
+  .workspace-foot :global(svg) { flex: none; margin-top: 2px; }
+  @media (max-width: 720px) {
+    .workspace { padding: 16px; }
+    .workspace-head { flex-direction: column; }
+    .control-grid { grid-template-columns: 1fr 1fr; }
+    .range-field, .reset-button { grid-column: span 2; }
+    .workspace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 430px) {
+    .workspace-grid { grid-template-columns: 1fr; }
+    .control-grid { grid-template-columns: 1fr; }
+    .range-field, .reset-button { grid-column: auto; }
+  }
 </style>
