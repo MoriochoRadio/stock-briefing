@@ -15,8 +15,8 @@ const toSec = (arr) =>
     .sort((a, b) => b.avg - a.avg);
 
 const groups = [
-  { flag: "🇺🇸", label: "미국", list: toSec(us) },
-  { flag: "🇰🇷", label: "한국", list: toSec(kr) },
+  { label: "미국", list: toSec(us) },
+  { label: "한국", list: toSec(kr) },
 ].filter((g) => g.list.length > 0);
 ---
 
@@ -30,10 +30,10 @@ const groups = [
     )}
     {groups.map((row) => (
       <div class="heat-group">
-        <span class="heat-flag">{row.flag} {row.label}</span>
+        <span class="heat-flag">{row.label}</span>
         <div class="heatmap">
           {row.list.map((s) => (
-            <span class="heat-tile" style={heatStyle(s.avg)} title={`${s.name} ${avgText(s.avg)}`}>
+            <span class="heat-tile" style={heatStyle(s.avg)}>
               <b class="ht-name">{s.name}</b>
               <b class="ht-val">{avgText(s.avg)}</b>
             </span>

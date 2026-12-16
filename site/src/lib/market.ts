@@ -19,12 +19,12 @@ export function summarize(items: { change_pct: number }[]) {
 export const avgText = (v: number) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%";
 export const toneOf = (v: number) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
 
-// 히트맵 타일 색: 등락 강도(|%|, 4%에서 최대)로 채도. 한국식 빨강=상승.
+// 히트맵 타일 색: 등락 강도(|%|, 4%에서 최대)를 0~1 단계(--hk)로 넘기고,
+// 실제 농도·글자색은 테마별 토큰(--heat-min/--heat-range/--heat-ink)이 정한다 — 두 테마 모두 대비 유지.
 export function heatStyle(cp: number) {
-  const toneVar = cp > 0 ? "var(--up)" : cp < 0 ? "var(--down)" : "var(--sub)";
-  const pct = Math.round(Math.min(1, Math.abs(cp) / 4) * 70) + 14; // 14~84%
-  const text = pct >= 46 ? "#fff" : "var(--text)";
-  return `background:color-mix(in srgb, ${toneVar} ${pct}%, var(--card)); color:${text};`;
+  const tone = cp > 0 ? "var(--heat-up)" : cp < 0 ? "var(--heat-down)" : "var(--heat-flat)";
+  const k = Math.min(1, Math.abs(cp) / 4);
+  return `--ht:${tone}; --hk:${k.toFixed(2)};`;
 }
 
 // 미니 스파크라인 SVG 경로
