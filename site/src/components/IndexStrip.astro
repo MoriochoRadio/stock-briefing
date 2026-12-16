@@ -1,0 +1,105 @@
+---
+// 상단 지수 띠 — 모든 페이지 공통. 지수·환율의 종가와 등락, 각 값의 기준일, 미국 공포·탐욕.
+// 값은 history.json 최신 스냅샷(종가 기준). 시장마다 기준일이 달라 날짜를 값마다 붙인다.
+import history from "../data/history.json";
+import sentiment from "../data/sentiment.json";
+import { tvSymbol } from "../lib/tv";
+import { fmtNum, toneOf } from "../lib/market";
+
+const latest: any = (history as any[]).at(-1) ?? null;
+const ORDER = [
+  ["^KS11", "코스피"],
+  ["^IXIC", "나스닥"],
+  ["^GSPC", "S&P 500"],
+  ["^DJI", "다우"],
+  ["KRW=X", "원/달러"],
+];
+const items = ORDER.map(([t, label]) => {
+  const q = latest?.quotes?.find((x: any) => x.ticker === t);
+  if (!q || !Number.isFinite(q.change_pct)) return null;
+  return {
+    label,
+    close: q.close as number,
+    change: q.change_pct as number,
+    date: ((q.date ?? latest.date) as string).slice(5).replace("-", "."),
+    tv: tvSymbol(t),
+  };
+}).filter(Boolean) as any[];
+const fng = (sentiment as any)?.fng ?? null;
+const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+---
+
+{items.length > 0 && (
+  <div class="istrip" aria-label="주요 지수 종가">
+    <ul class="istrip-list">
+      {items.map((it) => (
+        <li>
+          <button type="button" class="istrip-item" data-tv={it.tv ?? undefined} data-name={it.label} disabled={!it.tv} aria-label={`${it.label} ${fmtNum(it.close)}, ${sign(it.change)}${Math.abs(it.change).toFixed(2)}%, ${it.date} 종가${it.tv ? " — 실시간 차트 열기" : ""}`}>
+            <span class="is-name">{it.label}</span>
+            <span class="is-val">{fmtNum(it.close)}</span>
+            <span class={`is-chg ${toneOf(it.change)}`}>{sign(it.change)}{Math.abs(it.change).toFixed(2)}%</span>
+            <span class="is-date">{it.date}</span>
+          </button>
+        </li>
+      ))}
+      {fng && (
+        <li>
+          <span class="istrip-item static">
+            <span class="is-name">공포·탐욕</span>
+            <span class="is-val">{fng.score}</span>
+            <span class={`is-chg ${fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}`}>{fng.label}</span>
+            <span class="is-date">미국</span>
+          </span>
+        </li>
+      )}
+    </ul>
+  </div>
+)}
+
+<style>
+  .istrip {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .istrip::-webkit-scrollbar { display: none; }
+  .istrip-list {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    width: max-content;
+    min-width: min(100%, 1280px);
+    max-width: none;
+    margin: 0 auto;
+    padding: 0 12px;
+    list-style: none;
+  }
+  .istrip-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .istrip-item:disabled, .istrip-item.static { cursor: default; }
+  .istrip-item:not(:disabled):not(.static):hover { background: var(--card-hover); }
+  .is-name { color: var(--sub); }
+  .is-val { font-weight: 600; }
+  .is-chg { font-weight: 500; }
+  .is-date { color: var(--muted); font-size: 12px; }
+  .is-date { margin-left: 2px; }
+  li + li { position: relative; }
+  li + li::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--border); }
+  @media (max-width: 640px) {
+    .istrip-list { padding: 0 4px; }
+  }
+</style>

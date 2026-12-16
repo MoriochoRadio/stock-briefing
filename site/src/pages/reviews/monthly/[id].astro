@@ -2,7 +2,6 @@
 import { getCollection, render } from "astro:content";
 import Base from "../../../layouts/Base.astro";
 import BriefingArticle from "../../../components/BriefingArticle.astro";
-import { ArrowLeft } from "@lucide/astro";
 import { base } from "../../../lib/base";
 
 export async function getStaticPaths() {
@@ -15,18 +14,19 @@ const { Content } = await render(review);
 ---
 
 <Base title={`${review.id} 월간 회고 — 아침 시장 브리핑`}>
-  <header class="review-detail-head">
-    <a href={`${base}reviews/`}><ArrowLeft size={16} aria-hidden="true" /> 회고 목록</a>
-    <h1>{review.id.replace("-", "년 ")}월 시장 회고</h1>
-    <span>수집된 가격·뉴스 이벤트 기록을 바탕으로 생성</span>
-  </header>
+  <nav class="b-crumb" aria-label="회고 위치">
+    <a href={`${base}reviews/`}>회고</a>
+    <span aria-hidden="true">/</span>
+    <span class="cur">{review.id.replace("-", "년 ")}월</span>
+  </nav>
   <BriefingArticle><Content /></BriefingArticle>
 </Base>
 
 <style>
-  .review-detail-head { margin: 8px 0 24px; padding: 0 0 18px; border-bottom: 1px solid var(--border); }
-  .review-detail-head a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-left: -2px; color: var(--accent); font-size: 0.9rem; font-weight: 700; text-decoration: none; }
-  .review-detail-head a:hover { text-decoration: underline; }
-  .review-detail-head h1 { margin: 4px 0 6px; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -0.035em; }
-  .review-detail-head span { color: var(--sub); font-size: 0.9rem; }
+  .b-crumb { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .b-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); text-decoration: none; }
+  .b-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .b-crumb .cur { color: var(--text); }
+  :global(.b-head h1) { font-size: 28px !important; font-weight: 600; line-height: 1.35 !important; }
+  @media (max-width: 640px) { :global(.b-head h1) { font-size: 22px !important; } }
 </style>

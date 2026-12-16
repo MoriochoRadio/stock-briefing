@@ -1,6 +1,5 @@
 ---
 import historyData from "../data/history.json";
-import { ArrowLeftRight, CalendarRange, ChartNoAxesCombined, History, Sparkles } from "@lucide/astro";
 
 const history = (historyData as any[]).filter((entry) => entry?.date && Array.isArray(entry?.quotes)).sort((left, right) => left.date.localeCompare(right.date));
 const tracked = [
@@ -31,48 +30,37 @@ const payload = options.map((snapshot) => ({
 ---
 
 {options.length >= 2 && (
-  <section class="archive-replay" data-archive-replay aria-labelledby="archive-replay-title">
-    <section class="archive-replay-card card">
-      <header class="archive-replay-head">
-        <div>
-          <h2 id="archive-replay-title">두 날짜 사이, 시장은 어떻게 달라졌나</h2>
-          <p>수집된 날짜별 종가를 직접 비교해 시장·AI 컴퓨팅·메모리 종목의 가격 변화를 되짚습니다. <b>브리핑의 해석과 실제 가격 기록을 분리</b>해 확인하는 회고 도구입니다.</p>
-        </div>
-        <div class="archive-replay-badge" data-archive-leader><Sparkles size={14} /> {strongest ? `${strongest.label} 변화폭 상위` : "데이터 대기"}</div>
-      </header>
+  <section class="archive-replay card" data-archive-replay aria-labelledby="archive-replay-title">
+    <header class="panel-head">
+      <h2 id="archive-replay-title">두 날짜 사이 가격 변화</h2>
+      <span class="panel-asof" data-archive-leader>{strongest ? `가장 많이 오른 종목 ${strongest.label}` : "데이터 대기"}</span>
+    </header>
 
-      <div class="archive-controls" aria-label="시장 기록 비교 기간">
-        <label>시작 기록
-          <select data-archive-start>
-            {options.map((item) => <option value={item.date} selected={item.date === defaultStart.date}>{item.date}</option>)}
-          </select>
-        </label>
-        <div class="archive-control-arrow" aria-hidden="true"><ArrowLeftRight size={17} /></div>
-        <label>종료 기록
-          <select data-archive-end>
-            {options.map((item) => <option value={item.date} selected={item.date === defaultEnd.date}>{item.date}</option>)}
-          </select>
-        </label>
-        <div class="archive-span"><CalendarRange size={14} /><strong data-archive-span>{Math.max(0, options.findIndex((item) => item.date === defaultEnd.date) - options.findIndex((item) => item.date === defaultStart.date))}개 기록 간격</strong><small>수집일 기준</small></div>
-      </div>
+    <div class="ar-controls" aria-label="시장 기록 비교 기간">
+      <label><span>시작</span>
+        <select data-archive-start>
+          {options.map((item) => <option value={item.date} selected={item.date === defaultStart.date}>{item.date}</option>)}
+        </select>
+      </label>
+      <span class="ar-arrow" aria-hidden="true">→</span>
+      <label><span>끝</span>
+        <select data-archive-end>
+          {options.map((item) => <option value={item.date} selected={item.date === defaultEnd.date}>{item.date}</option>)}
+        </select>
+      </label>
+      <span class="ar-span" data-archive-span>{Math.max(0, options.findIndex((item) => item.date === defaultEnd.date) - options.findIndex((item) => item.date === defaultStart.date))}개 기록 간격</span>
+    </div>
 
-      <div class="archive-replay-summary">
-        <div><span>비교 시작</span><strong data-archive-start-label>{defaultStart.date}</strong><small>수집 스냅샷</small></div>
-        <div><span>비교 종료</span><strong data-archive-end-label>{defaultEnd.date}</strong><small>수집 스냅샷</small></div>
-        <div><span>변화폭 상위</span><strong data-archive-summary-leader>{strongest?.label ?? "–"}</strong><small data-archive-summary-change>{strongest ? pct(strongest.change) : "–"}</small></div>
-      </div>
-
-      <div class="archive-compare-grid" aria-live="polite">
-        {initial.map((item) => (
-          <article class:list={["archive-compare-item", item.tone]} data-archive-item={item.ticker}>
-            <header><span>{item.label}</span><small>{item.group}</small></header>
-            <strong data-archive-change class={item.change !== null && item.change > 0 ? "up" : item.change !== null && item.change < 0 ? "down" : "flat"}>{pct(item.change)}</strong>
-            <footer><ChartNoAxesCombined size={12} /> <span data-archive-price>기록 비교 중</span></footer>
-          </article>
-        ))}
-      </div>
-      <p class="archive-replay-foot"><ArrowLeftRight size={13} /> 가격 변화는 두 수집 시점의 종가 비교이며, 거래일 수·배당·거래 비용·환율을 반영하지 않습니다. 이 도구는 과거 기록의 관찰을 위한 것이며 성과 예측이나 매매 권유가 아닙니다.</p>
-    </section>
+    <ul class="ar-rows" aria-live="polite">
+      {initial.map((item) => (
+        <li class="ar-row" data-archive-item={item.ticker} data-label={item.label}>
+          <span class="ar-name">{item.label}<small>{item.group}</small></span>
+          <span class="ar-price" data-archive-price>기록 비교 중</span>
+          <strong data-archive-change class={item.change !== null && item.change > 0 ? "up" : item.change !== null && item.change < 0 ? "down" : "flat"}>{pct(item.change)}</strong>
+        </li>
+      ))}
+    </ul>
+    <p class="panel-note">두 수집 시점의 종가만 비교합니다. 거래일 수·배당·거래 비용·환율은 반영하지 않으며, 성과 예측이나 매매 권유가 아닙니다.</p>
     <script type="application/json" id="archive-replay-data" set:html={JSON.stringify(payload)} />
   </section>
 )}
@@ -100,7 +88,7 @@ const payload = options.map((snapshot) => ({
         const first = start.quotes?.[ticker]?.close;
         const last = end.quotes?.[ticker]?.close;
         const value = typeof first === "number" && typeof last === "number" && first !== 0 ? ((last / first) - 1) * 100 : null;
-        const label = card.querySelector("header span")?.textContent?.trim() ?? ticker;
+        const label = card.dataset.label ?? ticker;
         changes.push({ ticker, label, value });
         const change = card.querySelector<HTMLElement>("[data-archive-change]");
         const price = card.querySelector<HTMLElement>("[data-archive-price]");
@@ -111,12 +99,7 @@ const payload = options.map((snapshot) => ({
       const best = changes.filter((item) => item.value !== null).sort((left, right) => (right.value ?? -Infinity) - (left.value ?? -Infinity))[0];
       const setText = (selector: string, text: string) => { const element = root.querySelector<HTMLElement>(selector); if (element) element.textContent = text; };
       setText("[data-archive-span]", `${indexGap}개 기록 간격`);
-      setText("[data-archive-start-label]", start.date);
-      setText("[data-archive-end-label]", end.date);
-      setText("[data-archive-summary-leader]", best?.label ?? "–");
-      setText("[data-archive-summary-change]", fmtPct(best?.value ?? null));
-      const badge = root.querySelector<HTMLElement>("[data-archive-leader]");
-      if (badge) badge.childNodes[1] && (badge.childNodes[1].textContent = best ? ` ${best.label} 변화폭 상위` : " 데이터 대기");
+      setText("[data-archive-leader]", best ? `가장 많이 오른 종목 ${best.label}` : "데이터 대기");
     };
     startSelect?.addEventListener("change", render);
     endSelect?.addEventListener("change", render);
@@ -125,9 +108,25 @@ const payload = options.map((snapshot) => ({
 </script>
 
 <style>
-  .archive-replay { margin:20px 0 30px; }.archive-replay-card { padding:20px; overflow:hidden; background:var(--card); }.archive-replay-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }.archive-replay-cap { display:inline-flex; align-items:center; gap:6px; margin:0 0 5px; color:var(--accent); font-family:var(--font-num); font-size:.76rem; font-weight:800; letter-spacing:0; }.archive-replay-head h2 { margin:0; font-size:1.16rem; letter-spacing:-.025em; }.archive-replay-head p:not(.archive-replay-cap) { max-width:61ch; margin:6px 0 0; color:var(--sub); font-size:.82rem; line-height:1.6; }.archive-replay-head p b { color:var(--text); }.archive-replay-badge { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 10px; border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border)); border-radius:6px; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); font-size:.76rem; font-weight:800; }
-  .archive-controls { display:grid; grid-template-columns:1fr 30px 1fr auto; align-items:end; gap:10px; margin:17px 0 12px; padding:12px; border:1px solid var(--border); border-radius:12px; background:color-mix(in srgb,var(--bg) 24%,var(--card)); }.archive-controls label { display:grid; gap:5px; color:var(--sub); font-size:.76rem; font-weight:700; }.archive-controls select { height:34px; padding:0 8px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--card); font-family:var(--font-num); font-size:.76rem; }.archive-controls select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }.archive-control-arrow { display:grid; place-items:center; height:34px; color:var(--accent); }.archive-span { display:grid; grid-template-columns:auto 1fr; column-gap:5px; align-items:center; min-height:34px; padding:0 9px; border-left:1px solid var(--border); color:var(--sub); font-size:.76rem; }.archive-span svg { grid-row:span 2; color:var(--accent); }.archive-span strong { color:var(--text); font-family:var(--font-num); font-size:.76rem; }.archive-span small { font-size:.76rem; }
-  .archive-replay-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; margin:0 0 12px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--border); }.archive-replay-summary div { padding:11px 13px; background:var(--card); }.archive-replay-summary span,.archive-replay-summary small { display:block; color:var(--sub); font-size:.76rem; }.archive-replay-summary strong { display:block; margin:3px 0; color:var(--text); font-family:var(--font-num); font-size:.96rem; }.archive-compare-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }.archive-compare-item { position:relative; padding:12px; overflow:hidden; border:1px solid var(--border); border-top:1px solid var(--border); border-radius:10px; background:color-mix(in srgb,var(--card) 92%,var(--bg)); }.archive-compare-item.violet { --tone:var(--rule); }.archive-compare-item.blue { --tone:var(--rule); }.archive-compare-item.purple { --tone:var(--rule); }.archive-compare-item.amber { --tone:var(--rule); }.archive-compare-item.rose { --tone:var(--rule); }.archive-compare-item.teal { --tone:var(--rule); }.archive-compare-item header { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }.archive-compare-item header span { color:var(--text); font-size:.77rem; font-weight:800; }.archive-compare-item header small { color:var(--sub); font-size:.76rem; text-align:right; }.archive-compare-item > strong { display:block; margin:7px 0; font-family:var(--font-num); font-size:1.08rem; }.archive-compare-item footer { display:flex; align-items:center; gap:4px; padding-top:7px; border-top:1px solid var(--border); color:var(--sub); font-family:var(--font-num); font-size:.76rem; white-space:nowrap; overflow:hidden; }.archive-compare-item footer span { overflow:hidden; text-overflow:ellipsis; }.archive-compare-item footer svg { flex:none; color:var(--accent); }.up { color:var(--up)!important; }.down { color:var(--down)!important; }.flat { color:var(--sub)!important; }.archive-replay-foot { display:flex; align-items:flex-start; gap:5px; margin:12px 0 0; color:var(--sub); font-size:.76rem; line-height:1.5; }.archive-replay-foot svg { flex:none; margin-top:1px; color:var(--accent); }
-  @media (max-width:720px) { .archive-replay-card { padding:16px; }.archive-replay-head { flex-direction:column; }.archive-controls { grid-template-columns:1fr 24px 1fr; }.archive-span { grid-column:span 3; border-top:1px solid var(--border); border-left:0; padding:8px 0 0; }.archive-compare-grid { grid-template-columns:repeat(2,1fr); } }
-  @media (max-width:430px) { .archive-controls { grid-template-columns:1fr; }.archive-control-arrow { transform:rotate(90deg); }.archive-span { grid-column:auto; }.archive-replay-summary { grid-template-columns:1fr; }.archive-compare-grid { grid-template-columns:1fr; } }
+  .archive-replay { padding: var(--pad); }
+  .ar-controls { display: grid; grid-template-columns: minmax(0, 220px) auto minmax(0, 220px) 1fr; align-items: end; gap: 8px 12px; margin-bottom: 8px; }
+  .ar-controls label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .ar-controls select { min-height: 40px; padding: 0 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--text); background: var(--card); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ar-arrow { padding-bottom: 10px; color: var(--muted); }
+  .ar-span { padding-bottom: 10px; color: var(--muted); font-size: 13px; text-align: right; }
+  .ar-rows { list-style: none; margin: 0; padding: 0; }
+  .ar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px; align-items: center; gap: 16px; min-height: 52px; border-top: 1px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+  .ar-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 15px; font-weight: 500; }
+  .ar-name small { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .ar-price { color: var(--sub); font-size: 13px; }
+  .ar-row strong { font-size: 16px; font-weight: 600; text-align: right; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--sub); }
+  @media (max-width: 640px) {
+    .ar-controls { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .ar-span { grid-column: 1 / -1; padding: 0; text-align: left; }
+    .ar-row { grid-template-columns: minmax(0, 1fr) 72px; gap: 2px 12px; padding: 8px 0; }
+    .ar-price { grid-row: 2; }
+    .ar-row strong { grid-row: 1 / span 2; grid-column: 2; }
+    .ar-name { flex-wrap: wrap; gap: 0 8px; }
+  }
 </style>

@@ -3,14 +3,22 @@
 // 정적 빌드 산출물에 동기 인라인 스크립트로 적용되어 첫 페인트 전에 재배치된다.
 ---
 
-<nav id="briefing-toc" class="toc" hidden aria-label="브리핑 목차"></nav>
-<article id="briefing-body" class="prose rise"><slot /></article>
+<div class="b-layout">
+  <nav id="briefing-toc" class="toc" hidden aria-label="브리핑 목차"></nav>
+  <article id="briefing-body" class="prose"><slot /></article>
+</div>
 
 <script is:inline>
   (function () {
     var root = document.getElementById("briefing-body");
     var toc = document.getElementById("briefing-toc");
     if (!root) return;
+
+    // 제목 앞 그림 문자(📈 ⏱ 등)는 화면에서만 뺀다 — 원문 마크다운은 그대로
+    Array.prototype.forEach.call(root.querySelectorAll("h1, h2, h3"), function (h) {
+      var t = h.firstChild;
+      if (t && t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/^[\u2190-\u2BFF\u2600-\u27BF\uFE0F\u200D\s]+|^(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+[\uFE0F\s]*/g, "");
+    });
 
     var kids = Array.prototype.slice.call(root.children);
     var head = document.createElement("header");
@@ -58,6 +66,40 @@
       wrap.appendChild(table);
     });
 
+    // 표: 숫자 열은 오른쪽 정렬, 등락(±%) 칸은 상승 빨강·하락 파랑
+    var NUM = /^[+\-\u2212]?[\d,]+(\.\d+)?%?$/;
+    var CHG = /^([+\-\u2212])[\d,]+(\.\d+)?%$/;
+    Array.prototype.forEach.call(root.querySelectorAll("table"), function (table) {
+      var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr"));
+      if (!rows.length) return;
+      var cols = rows[0].children.length;
+      for (var c = 0; c < cols; c++) {
+        var cells = rows.map(function (r) { return r.children[c]; }).filter(Boolean);
+        var numeric = cells.every(function (td) { var t = (td.textContent || "").trim(); return t === "" || t === "-" || NUM.test(t); });
+        cells.forEach(function (td) {
+          var t = (td.textContent || "").trim();
+          if (numeric) td.classList.add("num");
+          var m = CHG.exec(t);
+          if (m) td.classList.add(m[1] === "+" ? "up" : "down");
+        });
+        var th = table.querySelectorAll("thead th")[c];
+        if (numeric && th) th.classList.add("num");
+      }
+    });
+
+    // 헤드라인 목록: "제목 - 출처" 링크에서 출처를 흐린 글씨로 분리
+    Array.prototype.forEach.call(root.querySelectorAll("li > a:only-child"), function (a) {
+      var t = a.textContent || "";
+      if ((a.parentNode.textContent || "").trim() !== t.trim()) return;
+      var i = t.lastIndexOf(" - ");
+      if (i < 8 || t.length - i > 40) return;
+      a.textContent = t.slice(0, i);
+      var src = document.createElement("span");
+      src.className = "src";
+      src.textContent = t.slice(i + 3);
+      a.parentNode.appendChild(src);
+    });
+
     // 목차 점프 링크
     if (toc && sections.length > 1) {
       sections.forEach(function (s) {
@@ -95,8 +137,10 @@
             a.classList.toggle("active", on);
             if (on) {
               // 활성 링크를 목차(가로 스크롤) 중앙으로만 이동 — 페이지 세로 스크롤은 건드리지 않음
-              var target = a.offsetLeft - toc.clientWidth / 2 + a.clientWidth / 2;
-              toc.scrollTo({ left: target, behavior: "smooth" });
+              if (toc.scrollWidth > toc.clientWidth) {
+                var target = a.offsetLeft - toc.clientWidth / 2 + a.clientWidth / 2;
+                toc.scrollTo({ left: target, behavior: "smooth" });
+              }
             }
           });
         });

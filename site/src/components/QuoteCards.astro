@@ -1,131 +1,126 @@
 ---
+// 관심 종목 시세 목록 — 홈 오른쪽 레일. 지수·환율은 상단 지수 띠가 맡고, 여기선 개별 종목만.
+// 값은 '종가'다. 시장마다(미국·한국) 종가 기준일이 달라 행마다 기준일을 붙이고,
+// 최신 세션 봉을 못 받아 직전 봉을 쓰는 종목(lagging)은 경고색으로 밝힌다.
 import history from "../data/history.json";
 import series from "../data/series.json";
 import { tvSymbol } from "../lib/tv";
-import { sparkPath, range52 as libRange52, decimalsOf, fmtNum as fmt, toneOf as cls } from "../lib/market";
-import { TrendingUp, TrendingDown, Minus, Clock, LineChart } from "@lucide/astro";
+import { kindOf } from "../lib/groups";
+import { sparkPath, fmtNum as fmt, toneOf as cls } from "../lib/market";
 
-const latest = history.length ? history[history.length - 1] : null;
-// 카드 값은 '종가'다. 수집일(스냅샷 날짜)과 실제 종가 기준일이 다를 수 있어(모닝 수집 = 미국·한국 모두
-// 직전 거래일 확정 종가, 한국장 중 수집이어도 장중가 대신 전일 종가) 기준일을 따로 밝힌다.
-const closeDates = latest ? [...new Set(latest.quotes.map((q) => q.date).filter(Boolean))].sort() : [];
+const latest: any = history.length ? (history as any[])[history.length - 1] : null;
+const closeDates = latest ? [...new Set(latest.quotes.map((q: any) => q.date).filter(Boolean))].sort() as string[] : [];
 
-// 종목별 종가 히스토리 (스파크라인용)
-// 우선순위: 실제 과거 시계열(series.json, 최근 ~30영업일) → 없으면 작업 이후 누적(history.json)
-const closesByTicker = {};
-for (const snap of history) {
-  for (const q of snap.quotes) {
-    (closesByTicker[q.ticker] ??= []).push(q.close);
-  }
+const closesByTicker: Record<string, number[]> = {};
+for (const snap of history as any[]) {
+  for (const q of snap.quotes) (closesByTicker[q.ticker] ??= []).push(q.close);
 }
 const allSeries = series as Record<string, [string, number][]>;
-const sparkPoints = (ticker) => {
+const sparkPoints = (ticker: string) => {
   const s = allSeries[ticker];
   if (s && s.length >= 2) return s.slice(-30).map((p) => p[1]);
   return closesByTicker[ticker];
 };
-
-// 52주(≈1년) 고/저 대비 현재가 위치 — Yahoo/Bloomberg 스타일 레인지 바
-const range52 = (ticker) => libRange52(allSeries[ticker]);
-
-// 스파크라인 SVG 경로 (2일 이상 누적 시)
-const W = 120, H = 34;
-const sparkline = (points) => sparkPath(points, W, H);
+const W = 56, H = 24;
+const isKr = (t: string) => /\.(KS|KQ)$/.test(t);
+const stocks = (latest?.quotes ?? []).filter((q: any) => kindOf(q.ticker) === "stock" && Number.isFinite(q.change_pct));
+const groups = [
+  { label: "미국", list: stocks.filter((q: any) => !isKr(q.ticker)) },
+  { label: "한국", list: stocks.filter((q: any) => isKr(q.ticker)) },
+].filter((g) => g.list.length);
+const short = (d?: string) => (d ? d.slice(5).replace("-", ".") : "");
+const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 ---
 
-{latest && (
-  <section class="quotes">
-    <p class="asof"><Clock size={14} aria-hidden="true" /> 종가 기준일: {closeDates.length ? closeDates.join(" · ") : latest.date} · 수집 {latest.date}</p>
-    <div class="grid">
-      {latest.quotes.map((q, i) => {
-        const spark = sparkline(sparkPoints(q.ticker));
-        const r = range52(q.ticker);
-        const dir = cls(q.change_pct);
-        const tv = tvSymbol(q.ticker);
-        const tvAttrs = tv
-          ? { "data-tv": tv, "data-name": q.name, role: "button", tabindex: "0", "aria-label": `${q.name} 실시간 차트 열기` }
-          : {};
-        return (
-          <div class={`quote${tv ? " clickable" : ""}`} {...tvAttrs}>
-            <div class="name"><span>{q.name}</span>{tv && <LineChart size={15} class="chart-hint" aria-hidden="true" />}</div>
-            <div class="close" data-countup={q.close} data-decimals={decimalsOf(q.close)}>{fmt(q.close)}</div>
-            <div class={`pill ${dir}`}>
-              {q.change_pct > 0 ? <TrendingUp size={14} aria-hidden="true" /> : q.change_pct < 0 ? <TrendingDown size={14} aria-hidden="true" /> : <Minus size={14} aria-hidden="true" />}
-              {q.change_pct > 0 ? "+" : q.change_pct < 0 ? "−" : ""}{Math.abs(q.change_pct).toFixed(2)}%
-            </div>
-            {r && (
-              <div class="r52" aria-label={`52주 범위 ${fmt(r.lo)} ~ ${fmt(r.hi)} 중 ${Math.round(r.pos)}% 위치`}>
-                <span class="r52-cap">52주</span>
-                <span class="r52-track"><span class={`r52-dot ${dir}`} style={`left:${r.pos.toFixed(1)}%`}></span></span>
-              </div>
-            )}
-            {spark && (
-              <svg class={`spark ${dir}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-                <path d={spark.area} fill="currentColor" opacity="0.12" />
-                <path d={spark.line} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            )}
-          </div>
-        );
-      })}
-    </div>
+{latest && stocks.length > 0 && (
+  <section class="watch card" id="quotes" aria-labelledby="watch-title">
+    <header class="panel-head watch-head">
+      <h2 id="watch-title">관심 종목</h2>
+      <span class="panel-asof">종가 · 수집 {short(latest.date)}</span>
+    </header>
+    {groups.map((g) => {
+      const dates = [...new Set(g.list.map((q: any) => q.date).filter(Boolean))].sort() as string[];
+      return (
+        <div class="wgroup">
+          <p class="wgroup-cap"><span>{g.label}</span><span>{dates.length ? `${short(dates.at(-1))} 종가` : ""}</span></p>
+          <ul class="wlist">
+            {g.list.map((q: any) => {
+              const spark = sparkPath(sparkPoints(q.ticker), W, H, 2);
+              const dir = cls(q.change_pct);
+              const tv = tvSymbol(q.ticker);
+              const lag = Boolean(q.lagging) || (dates.length > 1 && q.date && q.date !== dates.at(-1));
+              const code = q.ticker.replace(/\.(KS|KQ)$/, "");
+              const inner = (
+                <>
+                  <span class="w-id">
+                    <span class="w-name">{q.name}</span>
+                    <span class:list={["w-sub", { lag }]}>{code}{lag && ` · ${short(q.date)} 기준`}</span>
+                  </span>
+                  {spark ? (
+                    <svg class={`w-spark ${dir}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+                      <path d={spark.line} fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  ) : <span class="w-spark"></span>}
+                  <span class="w-num">
+                    <span class="w-close">{fmt(q.close)}</span>
+                    <span class={`w-chg ${dir}`}>{sign(q.change_pct)}{Math.abs(q.change_pct).toFixed(2)}%</span>
+                  </span>
+                </>
+              );
+              return (
+                <li>
+                  {tv ? (
+                    <button type="button" class="wrow" data-tv={tv} data-name={q.name} aria-label={`${q.name} ${fmt(q.close)}, ${sign(q.change_pct)}${Math.abs(q.change_pct).toFixed(2)}% — 실시간 차트 열기`}>{inner}</button>
+                  ) : (
+                    <div class="wrow">{inner}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      );
+    })}
+    <p class="panel-note">종가 기준일 {closeDates.map(short).join(" · ")}. 이름을 누르면 TradingView 실시간 차트가 열립니다.</p>
   </section>
 )}
 
-<script>
-  // 숫자 카운트업 애니메이션
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const els = document.querySelectorAll<HTMLElement>("[data-countup]");
-  for (const el of els) {
-    const value = parseFloat(el.dataset.countup ?? "");
-    if (!Number.isFinite(value) || reduce) continue;
-    const d = parseInt(el.dataset.decimals ?? "0", 10);
-    const format = (x: number) =>
-      x.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
-    const dur = 850;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / dur);
-      const eased = 1 - Math.pow(1 - k, 3);
-      el.textContent = format(value * eased);
-      if (k < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-</script>
-
 <style>
-  .asof { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--sub); font-size: 0.86rem; }
-  .grid {
+  .watch { padding: var(--pad) 0 var(--pad); }
+  .watch-head { padding: 0 var(--pad); margin-bottom: 8px; }
+  .wgroup + .wgroup { margin-top: 12px; }
+  .wgroup-cap {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: 8px var(--pad) 4px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .wlist { margin: 0; padding: 0; list-style: none; }
+  .wrow {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
+    grid-template-columns: minmax(0, 1fr) 56px minmax(84px, auto);
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px var(--pad);
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
   }
-  /* 칸 사이 선은 오른쪽·아래 선으로 그려서, 마지막 줄이 비어도 빈칸이 회색으로 드러나지 않게 한다 */
-  .quote { position: relative; min-width: 0; margin: 0 -1px -1px 0; padding: 13px 15px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--card); transition: background-color .15s; }
-  .name { display: flex; align-items: center; gap: 6px; min-height: 20px; color: var(--sub); font-size: 0.86rem; font-weight: 700; }
-  .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .quote.clickable { cursor: pointer; }
-  .quote.clickable:hover { background: var(--card-hover); }
-  .quote.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .chart-hint { flex: none; margin-left: auto; color: var(--sub); transition: color .15s; }
-  .quote.clickable:hover .chart-hint, .quote.clickable:focus-visible .chart-hint { color: var(--accent); }
-  .close { margin: 3px 0 4px; font-size: 1.28rem; font-weight: 800; letter-spacing: -0.02em; }
-  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; font-weight: 800; }
-  .pill.up { color: var(--up); } .pill.down { color: var(--down); } .pill.flat { color: var(--sub); }
-  .r52 { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  .r52-cap { flex: none; color: var(--sub); font-size: 0.76rem; font-weight: 700; }
-  .r52-track { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--border); }
-  .r52-dot { position: absolute; top: 50%; width: 3px; height: 11px; border-radius: 1px; background: var(--text); transform: translate(-50%, -50%); }
-  .r52-dot.up { background: var(--up); } .r52-dot.down { background: var(--down); }
-  .spark { display: block; width: 100%; height: 30px; margin-top: 10px; }
-  .spark.up { color: var(--up); } .spark.down { color: var(--down); } .spark.flat { color: var(--sub); }
-  @media (max-width: 420px) {
-    .grid { grid-template-columns: 1fr 1fr; }
-    .quote { padding: 11px 12px 10px; }
-    .close { font-size: 1.1rem; }
-  }
+  button.wrow { cursor: pointer; transition: background-color 0.15s; }
+  button.wrow:hover { background: var(--card-hover); }
+  button.wrow:focus-visible { outline-offset: -2px; }
+  .w-id { display: grid; min-width: 0; }
+  .w-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .w-sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-sub.lag { color: var(--warn); }
+  .w-spark { display: block; width: 56px; height: 24px; }
+  .w-num { display: grid; justify-items: end; }
+  .w-close { font-size: 15px; font-weight: 600; }
+  .w-chg { font-size: 13px; font-weight: 500; }
+  .watch .panel-note { margin: 12px 0 0; padding: 0 var(--pad); }
 </style>

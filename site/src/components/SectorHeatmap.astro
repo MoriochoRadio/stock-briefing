@@ -22,18 +22,16 @@ const groups = [
 
 {groups.length > 0 && (
   <div class={bare ? "mood-sectors bare" : "mood-sectors"}>
-    {!bare && (
-      <div class="ms-head">
-        <span class="ms-cap">분야별 히트맵</span>
-        <span class="ms-legend">약세 <i class="lg-bar"></i> 강세</span>
-      </div>
-    )}
+    <div class="ms-head">
+      <span class="ms-cap">{!bare && "분야별 히트맵"}</span>
+      <span class="ms-legend" aria-hidden="true">−4% <span class="lg-bar">{[-4, -2, 0, 2, 4].map((v) => <i class="lg-cell" style={heatStyle(v)}></i>)}</span> +4%</span>
+    </div>
     {groups.map((row) => (
       <div class="heat-group">
         <span class="heat-flag">{row.label}</span>
         <div class="heatmap">
           {row.list.map((s) => (
-            <span class="heat-tile" style={heatStyle(s.avg)}>
+            <span class="heat-tile" style={heatStyle(s.avg)} title={`${s.name} ${avgText(s.avg)}`}>
               <b class="ht-name">{s.name}</b>
               <b class="ht-val">{avgText(s.avg)}</b>
             </span>
@@ -43,3 +41,7 @@ const groups = [
     ))}
   </div>
 )}
+
+<style>
+  .lg-cell { display: block; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--ht, var(--heat-flat)) calc(var(--heat-min) + var(--hk, 0) * var(--heat-range)), var(--card)); }
+</style>

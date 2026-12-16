@@ -3,7 +3,7 @@ import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import BriefingArticle from "../../components/BriefingArticle.astro";
 import { base } from "../../lib/base";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "@lucide/astro";
+import { ChevronLeft, ChevronRight } from "@lucide/astro";
 
 export async function getStaticPaths() {
   const all = (await getCollection("briefings")).sort((a, b) => a.id.localeCompare(b.id));
@@ -22,7 +22,11 @@ const { Content } = await render(entry);
 ---
 
 <Base title={`아침 시장 브리핑 — ${entry.id}`} description={`${entry.id} 미국·한국 증시 아침 브리핑`}>
-  <p class="eyebrow b-date"><time datetime={entry.id}>{entry.id}</time> 브리핑 <span class="line"></span></p>
+  <nav class="b-crumb" aria-label="브리핑 위치">
+    <a href={`${base}archive/`}>아카이브</a>
+    <span aria-hidden="true">/</span>
+    <time datetime={entry.id}>{entry.id}</time>
+  </nav>
   <BriefingArticle>
     <Content />
   </BriefingArticle>
@@ -30,50 +34,52 @@ const { Content } = await render(entry);
   <nav class="pager" aria-label="브리핑 이동">
     {prevId ? (
       <a class="pg prev" href={`${base}briefings/${prevId}/`} rel="prev">
-        <ChevronLeft size={15} />
-        <span><small>이전</small>{prevId}</span>
+        <small><ChevronLeft size={14} aria-hidden="true" /> 이전 브리핑</small>
+        <span>{prevId}</span>
       </a>
     ) : <span class="pg ghost" />}
-    <a class="pg home" href={base}><ArrowLeft size={14} /> 최신 브리핑</a>
     {nextId ? (
       <a class="pg next" href={`${base}briefings/${nextId}/`} rel="next">
-        <span><small>다음</small>{nextId}</span>
-        <ChevronRight size={15} />
+        <small>다음 브리핑 <ChevronRight size={14} aria-hidden="true" /></small>
+        <span>{nextId}</span>
       </a>
-    ) : <span class="pg ghost" />}
+    ) : (
+      <a class="pg next" href={base}>
+        <small>오늘 화면 <ChevronRight size={14} aria-hidden="true" /></small>
+        <span>시세·차트와 함께 보기</span>
+      </a>
+    )}
   </nav>
 </Base>
 
 <style>
-  .pager {
-    display: flex;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 26px;
-  }
+  .b-crumb { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .b-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); text-decoration: none; }
+  .b-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .b-crumb time { color: var(--text); }
+  :global(.b-head h1) { font-size: 28px !important; font-weight: 600; line-height: 1.35 !important; }
+
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
   .pg {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    display: grid;
+    gap: 2px;
+    padding: 16px var(--pad);
+    border-radius: var(--radius);
     background: var(--card);
     color: var(--text);
     text-decoration: none;
+    font-size: 16px;
     font-weight: 600;
-    font-size: 0.88rem;
     font-variant-numeric: tabular-nums;
-    transition: border-color 0.15s, color 0.15s;
+    transition: background-color 0.15s ease;
   }
-  .pg:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); }
-  .pg span { display: inline-flex; flex-direction: column; line-height: 1.25; }
-  .pg small { color: var(--sub); font-size: .76rem; font-weight: 600; }
+  .pg:hover { background: var(--card-hover); }
+  .pg small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
   .pg.next { text-align: right; }
-  .pg.home { border: none; background: none; color: var(--accent); font-size: 0.85rem; }
-  .pg.ghost { visibility: hidden; padding: 0; border: none; }
-  @media (max-width: 520px) {
-    .pg.home { display: none; }
+  .pg.next small { justify-content: flex-end; }
+  .pg.ghost { visibility: hidden; }
+  @media (max-width: 640px) {
+    :global(.b-head h1) { font-size: 22px !important; }
+    .pg { font-size: 15px; }
   }
 </style>

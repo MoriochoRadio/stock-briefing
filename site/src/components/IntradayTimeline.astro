@@ -3,7 +3,6 @@
 // 데이터: scripts/intraday_kr.py 가 갱신하는 src/data/intraday.json
 import intraday from "../data/intraday.json";
 import { paras } from "../lib/market";
-import { Sunrise, Clock, Sunset, TriangleAlert } from "@lucide/astro";
 
 type Stock = Record<string, number | string>;
 type Snap = {
@@ -14,7 +13,6 @@ const data = intraday as any;
 const snaps: Snap[] = data?.snapshots ?? [];
 const market = data?.market ?? null;
 
-const PHASE_ICON: Record<string, any> = { open: Sunrise, mid: Clock, close: Sunset };
 const PHASE_TONE: Record<string, string> = { open: "open", mid: "mid", close: "close" };
 
 const krw = (n: any) => (typeof n === "number" ? Math.round(n).toLocaleString("ko-KR") : "—");
@@ -25,64 +23,71 @@ const delayed = snaps.some((s) => s.delayed);
 ---
 
 {snaps.length > 0 && (
-  <section class="intraday-wrap" id="intraday">
-  <h2 class="eyebrow">오늘 한국장 <small>개장·장중·마감</small> <span class="line"></span></h2>
-  <section class="intraday">
-    <header class="id-head">
-      <div class="id-title">
-        <div>
-          <h3 class="id-name">한국장 타임라인</h3>
-          <span class="id-sub"><time datetime={data.date}>{data.date}</time> · {data.updated_kst?.slice(11)} 기준{market && <> · 코스피 <b class={tone(market.kospi?.change_pct)}>{pct(market.kospi?.change_pct)}</b> · 원/달러 {krw(market.krw?.close)}</>} <b class="id-stale" data-date={data.date} hidden>지난 거래일</b></span>
-        </div>
-      </div>
-      <span class="id-flag-note"><TriangleAlert size={12} aria-hidden="true" /> 지연 시세(약 15~20분){delayed && " · 휴장/지연 포함"}</span>
+  <section class="intraday card" id="intraday" aria-labelledby="intraday-title">
+    <header class="panel-head">
+      <h2 id="intraday-title">한국장 점검 <b class="id-stale" data-date={data.date} hidden>지난 거래일</b></h2>
+      <span class="panel-asof"><time datetime={data.date}>{data.date.slice(5).replace("-", ".")}</time>{" "}{data.updated_kst?.slice(11)} 기준 · 지연 시세 약 15~20분{delayed && " · 휴장·지연 포함"}</span>
     </header>
+    {market && (
+      <p class="id-market">
+        <span>코스피 <b>{market.kospi ? Number(market.kospi.close).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}</b> <b class={tone(market.kospi?.change_pct)}>{pct(market.kospi?.change_pct)}</b></span>
+        <span>원/달러 <b>{krw(market.krw?.close)}</b> <b class={tone(market.krw?.change_pct)}>{pct(market.krw?.change_pct)}</b></span>
+      </p>
+    )}
 
     <ol class="timeline">
-      {snaps.map((s) => {
-        const Icon = PHASE_ICON[s.phase] ?? Clock;
-        return (
-          <li class={`tl-item ${PHASE_TONE[s.phase] ?? ""}`}>
-            <div class="tl-marker"><Icon size={16} aria-hidden="true" /></div>
-            <div class="tl-body card">
-              <div class="tl-top">
-                <span class="tl-label">{s.label}</span>
-                <span class="tl-time">{s.time} KST</span>
-                {s.phase === "close" && <span class="tl-badge">심층</span>}
-              </div>
-
-              <div class="stocks">
-                {(s.stocks ?? []).map((st: any) => (
-                  <div class="stock">
-                    <div class="st-row1">
-                      <span class="st-name">{st.name}</span>
-                      <span class={`st-price ${tone(st.change_pct)}`}>{krw(st.close)} <b>{pct(st.change_pct)}</b></span>
-                    </div>
-                    <div class="st-chips">
-                      <span class="chip">개장대비 <b class={tone(st.vs_open_pct)}>{pct1(st.vs_open_pct)}</b></span>
-                      <span class="chip">{st.trend}</span>
-                      <span class="chip">RSI {typeof st.rsi14 === "number" ? st.rsi14.toFixed(0) : "—"} · {st.rsi_state}</span>
-                      <span class={`chip ${st.macd_dir === "상승" ? "up" : st.macd_dir === "하락" ? "down" : ""}`}>MACD {st.macd_dir}</span>
-                      {s.phase === "close" && <span class="chip">60일 {pct1(st.ret_60d)}</span>}
-                      {s.phase === "close" && <span class="chip">52주 {typeof st.range_pos === "number" ? Math.round(st.range_pos * 100) : "—"}%</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div class={`read ${s.phase}`}>
-                {paras(s.read).map((p) => (
-                  <p class={p.startsWith("▶") ? "rhead" : ""}>{p}</p>
-                ))}
-              </div>
-
-              {s.engine && s.engine !== "없음" && <span class="tl-engine">분석: {s.engine}</span>}
+      {snaps.map((s) => (
+        <li class={`tl-item ${s.phase}`}>
+          <div class="tl-when">
+            <span class="tl-label">{s.label}</span>
+            <span class="tl-time">{s.time}</span>
+            {s.phase === "close" && <span class="tl-deep">심층 리포트</span>}
+          </div>
+          <div class="tl-body">
+            <div class="table-wrap">
+              <table class="st-table">
+                <thead>
+                  <tr>
+                    <th scope="col">종목</th>
+                    <th scope="col" class="num">현재가</th>
+                    <th scope="col" class="num">등락</th>
+                    <th scope="col" class="num">개장 대비</th>
+                    <th scope="col">추세</th>
+                    <th scope="col">RSI</th>
+                    <th scope="col">MACD</th>
+                    {s.phase === "close" && <th scope="col" class="num">60일</th>}
+                    {s.phase === "close" && <th scope="col" class="num">52주 위치</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(s.stocks ?? []).map((st: any) => (
+                    <tr>
+                      <th scope="row">{st.name}</th>
+                      <td class="num strong">{krw(st.close)}</td>
+                      <td class={`num strong ${tone(st.change_pct)}`}>{pct(st.change_pct)}</td>
+                      <td class={`num ${tone(st.vs_open_pct)}`}>{pct1(st.vs_open_pct)}</td>
+                      <td>{st.trend}</td>
+                      <td>{typeof st.rsi14 === "number" ? st.rsi14.toFixed(0) : "—"}{" "}<span class="muted">{st.rsi_state}</span></td>
+                      <td class={st.macd_dir === "상승" ? "up" : st.macd_dir === "하락" ? "down" : ""}>{st.macd_dir}</td>
+                      {s.phase === "close" && <td class={`num ${tone(st.ret_60d)}`}>{pct1(st.ret_60d)}</td>}
+                      {s.phase === "close" && <td class="num">{typeof st.range_pos === "number" ? Math.round(st.range_pos * 100) + "%" : "—"}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </li>
-        );
-      })}
+
+            <div class={`read ${s.phase}`}>
+              {paras(s.read).map((p) => (
+                <p class={p.startsWith("▶") ? "rhead" : ""}>{p.replace(/^▶\s*/, "")}</p>
+              ))}
+            </div>
+
+            {s.engine && s.engine !== "없음" && <p class="tl-engine">분석 {s.engine}</p>}
+          </div>
+        </li>
+      ))}
     </ol>
-  </section>
   </section>
 )}
 
@@ -96,56 +101,41 @@ const delayed = snaps.some((s) => s.delayed);
 </script>
 
 <style>
-  .intraday { margin: 6px 0 8px; }
-  .id-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .id-title { display: flex; align-items: center; gap: 11px; }
-  .id-name { margin: 0; font-size: 1.04rem; font-weight: 800; letter-spacing: -0.02em; }
-  .id-sub { font-size: 0.86rem; color: var(--sub); }
-  .id-sub b { font-weight: 800; }
-  .id-stale { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); }
-  .id-flag-note { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: 0.8rem; font-weight: 600; }
+  .intraday { margin: 16px 0 0; padding: var(--pad); }
+  .intraday .panel-head { margin-bottom: 8px; }
+  .id-stale { display: inline-block; margin-left: 8px; color: var(--warn); font-size: 13px; font-weight: 500; vertical-align: 2px; }
+  .id-market { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 16px; color: var(--sub); font-size: 14px; }
+  .id-market b { margin-left: 4px; font-weight: 600; color: var(--text); }
+  .id-market b.up { color: var(--up); } .id-market b.down { color: var(--down); }
 
-  .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
-  .timeline::before { content: ""; position: absolute; left: 17px; top: 8px; bottom: 8px; width: 1px; background: var(--rule); }
-  .tl-item { position: relative; padding-left: 50px; margin-bottom: 12px; }
-  .tl-marker {
-    position: absolute; left: 0; top: 10px; z-index: 1;
-    width: 35px; height: 35px; border-radius: 8px;
-    display: inline-flex; align-items: center; justify-content: center;
-    color: var(--text); background: var(--card); border: 1px solid var(--rule);
-  }
-  .tl-item:last-child .tl-marker { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .tl-item { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; padding: 20px 0; border-top: 1px solid var(--border); }
+  .tl-item:last-child { padding-bottom: 0; }
+  .tl-when { display: flex; flex-direction: column; gap: 2px; }
+  .tl-label { font-size: 15px; font-weight: 600; }
+  .tl-time { color: var(--muted); font-size: 13px; }
+  .tl-deep { margin-top: 6px; color: var(--sub); font-size: 12px; }
+  .tl-item:last-child .tl-label { color: var(--accent); }
 
-  .tl-body { padding: 16px 18px; }
-  .tl-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
-  .tl-label { font-weight: 800; font-size: 1rem; }
-  .tl-time { font-size: 0.84rem; color: var(--sub); }
-  .tl-badge { margin-left: auto; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 700; color: var(--text); background: var(--bg-soft); }
+  .st-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+  .st-table th, .st-table td { padding: 8px 12px 8px 0; text-align: left; font-weight: 400; }
+  .st-table thead th { padding-top: 0; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+  .st-table tbody th { font-weight: 600; }
+  .st-table tbody tr + tr th, .st-table tbody tr + tr td { border-top: 1px solid var(--border-soft); }
+  .st-table .num { text-align: right; }
+  .st-table .strong { font-weight: 600; }
+  .st-table th:last-child, .st-table td:last-child { padding-right: 0; }
 
-  .stocks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-  @media (max-width: 540px) { .stocks { grid-template-columns: 1fr; } }
-  .stock { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-  .st-row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-  .st-name { font-weight: 800; font-size: 0.95rem; }
-  .st-price { font-size: 0.92rem; font-weight: 700; color: var(--text); white-space: nowrap; }
-  .st-price b { margin-left: 3px; font-weight: 800; }
-  .st-price.up b { color: var(--up); }
-  .st-price.down b { color: var(--down); }
-  .st-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip { padding: 2px 7px; border-radius: 4px; background: var(--bg-soft); color: var(--text); font-size: 0.8rem; font-weight: 600; }
-  .chip b { font-weight: 800; }
-  .chip.up { color: var(--up); } .chip.down { color: var(--down); }
-  .chip b.up { color: var(--up); } .chip b.down { color: var(--down); }
-
-  .read { font-size: 0.96rem; line-height: 1.78; color: var(--text); max-width: 76ch; }
-  .read p { margin: 0 0 8px; }
+  .read { margin-top: 16px; font-size: 15px; line-height: 1.75; color: var(--text); max-width: 68ch; }
+  .read p { margin: 0 0 10px; }
   .read p:last-child { margin-bottom: 0; }
-  .read .rhead { font-weight: 800; margin-top: 14px; }
+  .read .rhead { font-weight: 600; margin-top: 16px; }
   .read .rhead:first-child { margin-top: 0; }
-  .tl-engine { display: inline-block; margin-top: 10px; font-size: 0.8rem; color: var(--sub); }
-  @media (max-width: 480px) {
-    .tl-item { padding-left: 0; }
-    .timeline::before, .tl-marker { display: none; }
-    .tl-body { padding: 14px; }
+  .tl-engine { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) {
+    .tl-item { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
+    .tl-when { flex-direction: row; align-items: baseline; gap: 8px; }
+    .tl-deep { margin: 0; }
+    .st-table { font-size: 13px; }
   }
 </style>

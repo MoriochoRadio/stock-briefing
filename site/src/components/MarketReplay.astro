@@ -1,6 +1,5 @@
 ---
 import seriesData from "../data/series.json";
-import { ArrowLeftRight, ChartSpline, TrendingUp } from "@lucide/astro";
 
 const series = seriesData as Record<string, [string, number][]>;
 const GROUPS = [
@@ -60,38 +59,33 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
 ---
 
 {ready && (
-  <section class="replay-wrap" id="market-replay" data-replay aria-labelledby="replay-title">
-    <section class="replay card">
-      <header class="replay-head">
-        <div>
-          <h2 id="replay-title">반도체 생태계, 어느 축이 움직였나</h2>
-          <p>서로 다른 절대 주가를 <b>같은 시작점 100</b>으로 바꿔, 컴퓨팅·메모리·제조·장비 종목군의 기간별 가격 변화를 비교합니다.</p>
-        </div>
-        <div class="replay-leader" data-replay-leader><TrendingUp size={14} /> {leader ? `${leader.label} 우위` : "데이터 대기"}</div>
-      </header>
+  <section class="replay card" id="market-replay" data-replay aria-labelledby="replay-title">
+    <header class="panel-head">
+      <h2 id="replay-title">반도체 종목군 추이</h2>
+      <span class="panel-asof" data-replay-leader>{leader ? `${leader.label} 우위` : "데이터 대기"}</span>
+    </header>
 
-      <div class="replay-stats" aria-live="polite">
-        {initial.groups.map((group: any) => (
-          <div class="replay-stat" data-replay-stat={group.id} style={`--group:${group.color}`}>
-            <span>{group.label}</span>
-            <strong data-replay-gain>{pct(group.gain)}</strong>
-            <small>{group.note}</small>
-          </div>
-        ))}
-      </div>
+    <div class="replay-stats" aria-live="polite">
+      {initial.groups.map((group: any) => (
+        <div class="replay-stat" data-replay-stat={group.id} style={`--group:${group.color}`}>
+          <span>{group.label}</span>
+          <strong data-replay-gain>{pct(group.gain)}</strong>
+          <small>{group.note}</small>
+        </div>
+      ))}
+    </div>
 
-      <div class="replay-tools">
-        <div class="replay-legend" aria-label="종목군 범례">
-          {GROUPS.map((group) => <span style={`--group:${group.color}`}><i></i>{group.label}</span>)}
-          <span class="base"><i></i>기준점 100</span>
-        </div>
-        <div class="replay-ranges" role="group" aria-label="시장 리플레이 기간">
-          {PERIODS.map((period) => <button type="button" class:list={["replay-range", { active: period.id === defaultPeriod }]} aria-pressed={period.id === defaultPeriod ? "true" : "false"} data-replay-range={period.id}>{period.id}</button>)}
-        </div>
+    <div class="replay-tools">
+      <div class="replay-legend" aria-label="종목군 범례">
+        {GROUPS.map((group) => <span style={`--group:${group.color}`}><i></i>{group.label}</span>)}
+        <span class="base"><i></i>100</span>
       </div>
-      <div class="replay-chart" id="market-replay-chart"></div>
-      <footer class="replay-foot"><ArrowLeftRight size={14} aria-hidden="true" /> <span>각 종목군 안에서는 해당 기간 첫 종가를 100으로 정규화한 뒤 평균했습니다. 결측 종목은 해당 날짜의 평균에서 제외되며, 배당·비용·환율은 반영하지 않습니다. <b data-replay-asof>{initial.asOf} 기준</b></span></footer>
-    </section>
+      <div class="replay-ranges segmented" role="group" aria-label="종목군 추이 기간">
+        {PERIODS.map((period) => <button type="button" class:list={["replay-range", { active: period.id === defaultPeriod }]} aria-pressed={period.id === defaultPeriod ? "true" : "false"} data-replay-range={period.id}>{period.id}</button>)}
+      </div>
+    </div>
+    <div class="replay-chart" id="market-replay-chart"></div>
+    <p class="panel-note">종목군마다 기간 첫 종가를 100으로 맞춘 뒤 평균했습니다. 빠진 종목은 그날 평균에서 뺍니다. <b data-replay-asof>{initial.asOf} 기준</b></p>
     <script type="application/json" id="market-replay-data" set:html={JSON.stringify(payload)} />
   </section>
 )}
@@ -107,13 +101,13 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
     if (holder) {
       const readColors = () => {
         const css = getComputedStyle(document.documentElement);
-        return { text: css.getPropertyValue("--sub").trim(), grid: css.getPropertyValue("--border").trim(), base: css.getPropertyValue("--sub").trim() };
+        return { text: css.getPropertyValue("--muted").trim(), grid: css.getPropertyValue("--border-soft").trim(), base: css.getPropertyValue("--muted").trim() };
       };
       const colors = readColors();
       const chart = createChart(holder, {
         autoSize: true,
         layout: { background: { color: "transparent" }, textColor: colors.text, fontFamily: '"Pretendard Variable", Pretendard, sans-serif' },
-        grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
+        grid: { vertLines: { visible: false }, horzLines: { color: colors.grid } },
         rightPriceScale: { borderVisible: false },
         timeScale: { borderVisible: false },
         crosshair: { horzLine: { labelBackgroundColor: "#778" }, vertLine: { labelBackgroundColor: "#778" } },
@@ -128,7 +122,7 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
         for (const group of valid) {
           let line = lineMap.get(group.id);
           if (!line) {
-            line = chart.addSeries(LineSeries, { color: group.color, lineWidth: 2.4, priceLineVisible: false, lastValueVisible: true, title: group.label });
+            line = chart.addSeries(LineSeries, { color: group.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: group.label });
             lineMap.set(group.id, line);
           }
           line.setData(group.data);
@@ -136,7 +130,7 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
         chart.timeScale().fitContent();
         const ranked = [...periodData.groups].filter((group: any) => group.gain !== null).sort((left: any, right: any) => right.gain - left.gain);
         const leader = root.querySelector<HTMLElement>("[data-replay-leader]");
-        if (leader) leader.childNodes[1] && (leader.childNodes[1].textContent = ranked[0] ? ` ${ranked[0].label} 우위` : " 데이터 대기");
+        if (leader) leader.textContent = ranked[0] ? `${ranked[0].label} 우위` : "데이터 대기";
         root.querySelectorAll<HTMLElement>("[data-replay-stat]").forEach((stat) => {
           const group = periodData.groups.find((entry: any) => entry.id === stat.dataset.replayStat);
           const output = stat.querySelector<HTMLElement>("[data-replay-gain]");
@@ -152,27 +146,30 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
       }));
       window.addEventListener("themechange", () => {
         const next = readColors();
-        chart.applyOptions({ layout: { textColor: next.text }, grid: { vertLines: { color: next.grid }, horzLines: { color: next.grid } } });
+        chart.applyOptions({ layout: { textColor: next.text }, grid: { vertLines: { visible: false }, horzLines: { color: next.grid } } });
       });
     }
   }
 </script>
 
 <style>
-  .replay-wrap { margin: 7px 0 16px; }.replay { padding: 20px; overflow:hidden; background:var(--card); }.replay-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }.replay-cap { display:inline-flex; align-items:center; gap:6px; margin:0 0 5px; color:var(--accent); font-family:var(--font-num); font-size:.76rem; font-weight:800; letter-spacing:0; }.replay-head h2 { margin:0; font-size:1.15rem; letter-spacing:-.025em; }.replay-head p:not(.replay-cap) { max-width:60ch; margin:6px 0 0; color:var(--sub); font-size:.82rem; line-height:1.6; }.replay-head p b { color:var(--text); }.replay-leader { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 10px; border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border)); border-radius:6px; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); font-size:.76rem; font-weight:800; }
-  .replay-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; margin:17px 0 15px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--border); }.replay-stat { position:relative; padding:12px 14px; overflow:hidden; background:var(--card); }.replay-stat span,.replay-stat small { display:block; color:var(--sub); font-size:.76rem; }.replay-stat strong { display:block; margin:3px 0; color:var(--text); font-family:var(--font-num); font-size:1.12rem; font-variant-numeric:tabular-nums; }.replay-stat small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.76rem; }
-  .replay-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px; }.replay-legend { display:flex; flex-wrap:wrap; gap:10px; }.replay-legend span { display:inline-flex; align-items:center; gap:5px; color:var(--sub); font-size:.76rem; font-weight:600; }.replay-legend i { display:inline-block; width:11px; height:3px; border-radius:3px; background:var(--group); }.replay-legend .base i { background:var(--sub); opacity:.55; }.replay-ranges { display:inline-flex; gap:3px; }.replay-range { padding:3px 8px; border:1px solid var(--border); border-radius:7px; color:var(--sub); background:transparent; font-family:var(--font-num); font-size:.76rem; font-weight:700; cursor:pointer; }.replay-range:hover,.replay-range.active { color:var(--accent); border-color:color-mix(in srgb,var(--accent) 48%,var(--border)); background:color-mix(in srgb,var(--accent) 10%,transparent); }.replay-range:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .replay-chart { height:260px; }.replay-foot { display:flex; align-items:flex-start; gap:5px; margin:11px 0 0; color:var(--sub); font-size:.76rem; line-height:1.5; }.replay-foot svg { flex:none; margin-top:1px; color:var(--accent); }.replay-foot b { color:var(--text); font-weight:700; }
-  @media (max-width:620px) { .replay { padding:16px; }.replay-head { flex-direction:column; }.replay-stats { grid-template-columns:1fr; }.replay-chart { height:230px; } }
-  /* 예보지 정리: 기간 버튼 터치 크기, 종목군 색 띠는 범례와 같은 정체성 색만 쓰고 값은 등락 색으로 */
-  .replay-ranges { padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
-  .replay-range { min-width: 40px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--sub); font-size: .82rem; font-weight: 700; }
-  .replay-range:hover { color: var(--text); background: transparent; }
-  .replay-range.active { color: var(--text); background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-  .replay-foot { font-size: .8rem; }
-  .replay-foot :global(svg) { color: var(--sub); }
-  .replay-foot b { white-space: nowrap; }
-
-  
-  .replay-stat > span:first-child::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 6px; border-radius: 2px; vertical-align: middle; background: var(--group); }
+  .replay { padding: var(--pad); min-width: 0; }
+  .replay-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 20px; }
+  .replay-stat { min-width: 0; }
+  .replay-stat span { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
+  .replay-stat span::before { content: ""; width: 10px; height: 2px; border-radius: 1px; background: var(--group); }
+  .replay-stat strong { display: block; margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .replay-stat small { display: block; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .replay-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .replay-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .replay-legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
+  .replay-legend i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; background: var(--group); }
+  .replay-legend .base i { background: var(--muted); }
+  .replay-chart { height: 280px; }
+  .replay .panel-note b { white-space: nowrap; }
+  @media (max-width: 620px) {
+    .replay-stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .replay-stat strong { font-size: 18px; }
+    .replay-chart { height: 240px; }
+  }
 </style>

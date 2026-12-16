@@ -146,7 +146,7 @@ const hasAny = slots.some((s) => s.captured);
     <div class="fc-title-wrap">
       <h1 class="fc-title" id="forecast-title"><span data-date-text>{dateText}</span> <span class="fc-wd" data-date-wd>{weekday && `${weekday}요일`}</span></h1>
       <p class="fc-sub">
-        <span class="phase-chip" data-phase-label>{PHASE_META[phase].label}</span>
+        <b class="fc-phase" data-phase-label>{PHASE_META[phase].label}</b>
         <span data-phase-when>{PHASE_META[phase].sunLabel}</span>
       </p>
     </div>
@@ -157,11 +157,18 @@ const hasAny = slots.some((s) => s.captured);
   </div>
 
   {hasAny && (
-    <div class="fc-strip-wrap">
+    <div class="fc-board card">
+      <div class="fc-ruler" aria-hidden="true">
+        <i class="fc-elapsed" data-elapsed hidden></i>
+        {[6, 9, 12, 15, 18].map((h) => (
+          <span style={`--x:${((h * 60 - SPAN_START) / (SPAN_END - SPAN_START)) * 100}%`}>{String(h).padStart(2, "0")}시</span>
+        ))}
+        <i class="fc-nowline" data-nowline hidden></i>
+      </div>
       <ol class="fc-strip" aria-label={`${dateText} 시간별 점검`} style={`--cols:${slots.map((s) => `${s.end - s.start}fr`).join(" ")}`}>
         {slots.map((s) => (
           <li class:list={["fc-cell", s.key, { captured: s.captured, now: PHASE_SLOT[phase] === s.key }]} data-slot={s.key} data-slot-start={s.start} data-slot-end={s.end}>
-            <p class="fc-when"><time>{s.time}</time> <b>{s.title}</b><span class="fc-now-tag">지금</span></p>
+            <p class="fc-when"><time>{s.time}</time> <b>{s.title}</b></p>
             {s.captured ? (
               <ul class="fc-rows">
                 {s.rows.map((r) => (
@@ -175,20 +182,14 @@ const hasAny = slots.some((s) => s.captured);
           </li>
         ))}
       </ol>
-      <div class="fc-ruler" aria-hidden="true">
-        {[6, 9, 12, 15, 18].map((h) => (
-          <span style={`--x:${((h * 60 - SPAN_START) / (SPAN_END - SPAN_START)) * 100}%`}>{String(h).padStart(2, "0")}시</span>
-        ))}
-        <i class="fc-nowline" data-nowline hidden></i>
-      </div>
     </div>
   )}
 
   {all.length > 0 && (
     <p class="fc-summary">
-      섹터 흐름은 <b class={moodTone}>{mood}</b>
-      {fng && <>, 미국 투자심리는 <b class={fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}>{fng.label} {fng.score}</b></>}
-      {sentiment.asOf && <span class="fc-summary-as"> · {shortDate(sentiment.asOf)} 수집</span>}
+      섹터 흐름 <b class={moodTone}>{mood}</b>
+      {fng && <><span class="sep">·</span>미국 투자심리 <b class={fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}>{fng.label} {fng.score}</b></>}
+      {sentiment.asOf && <span class="fc-summary-as"><span class="sep">·</span>{shortDate(sentiment.asOf)} 수집</span>}
     </p>
   )}
 </header>
@@ -241,151 +242,139 @@ const hasAny = slots.some((s) => s.captured);
       line.style.left = ((mins - 360) / 720) * 100 + "%";
       line.hidden = false;
     }
+    var fill = hero.querySelector("[data-elapsed]");
+    if (fill && isToday) {
+      fill.style.width = Math.max(0, Math.min(1, (mins - 360) / 720)) * 100 + "%";
+      fill.hidden = false;
+    }
   })();
 </script>
 
 <style>
-  .forecast {
-    margin: 18px 0 8px;
-    padding: 0 0 18px;
-    border-bottom: 1px solid var(--rule);
-  }
+  .forecast { margin: 32px 0 0; }
   .fc-top {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 12px 24px;
+    gap: 12px 32px;
     flex-wrap: wrap;
-    padding: 8px 0 18px;
+    margin-bottom: 20px;
   }
   .fc-title {
     margin: 0;
-    font-size: clamp(1.7rem, 4.2vw, 2.4rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.15;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
-  .fc-wd { color: var(--sub); font-weight: 600; }
+  .fc-wd { color: var(--muted); font-weight: 400; }
   .fc-sub {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
-    margin: 10px 0 0;
+    margin: 6px 0 0;
     color: var(--sub);
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-size: 15px;
   }
-  .phase-chip {
-    display: inline-flex;
-    align-items: center;
-    min-height: 26px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    background: var(--band);
-    color: var(--band-text);
-    font-size: 0.82rem;
-    font-weight: 700;
-  }
-  :root:not([data-theme="light"]) .phase-chip { background: var(--card-hover); border: 1px solid var(--rule); }
-  .fc-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 22px;
-    margin: 0;
-  }
-  .fc-meta div { display: grid; gap: 1px; }
-  .fc-meta dt { color: var(--sub); font-size: 0.76rem; font-weight: 600; }
-  .fc-meta dd { margin: 0; font-size: 0.9rem; font-weight: 700; }
+  .fc-phase { color: var(--text); font-weight: 600; }
+  .fc-meta { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+  .fc-meta div { display: flex; align-items: baseline; gap: 8px; }
+  .fc-meta dt { color: var(--muted); font-size: 13px; }
+  .fc-meta dd { margin: 0; font-size: 14px; font-weight: 500; }
 
-  /* ── 시간별 예보 띠 ─────────────────────────── */
-  .fc-strip-wrap { position: relative; }
-  .fc-strip {
-    display: grid;
-    grid-template-columns: var(--cols);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-    overflow: hidden;
+  /* ── 하루 시간축 위 네 번의 점검 ─────────────── */
+  .fc-board { padding: 0; overflow: hidden; }
+  .fc-ruler { position: relative; height: 36px; margin: 0 20px; }
+  .fc-ruler::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--border);
   }
-  .fc-cell {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-    padding: 14px 16px 12px;
-    border-left: 1px solid var(--border);
+  .fc-elapsed {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--accent) 55%, var(--border));
   }
-  .fc-cell:first-child { border-left: 0; }
-  .fc-cell.now { background: var(--accent-soft); }
-  .fc-when { display: flex; align-items: baseline; gap: 7px; margin: 0; font-size: 0.86rem; }
-  .fc-when time { color: var(--sub); font-weight: 700; }
-  .fc-when b { font-weight: 800; }
-  .fc-now-tag {
-    display: none;
-    margin-left: auto;
-    padding: 1px 7px;
-    border-radius: 4px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.72rem;
-    font-weight: 800;
-  }
-  .fc-cell.now .fc-now-tag { display: inline-block; }
-  .fc-rows { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-  .fc-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
-  .fc-rows span { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fc-rows b { font-size: 1rem; font-weight: 800; white-space: nowrap; }
-  .fc-rows li:first-child b { font-size: 1.22rem; letter-spacing: -0.02em; }
-  .fc-empty { margin: 0; color: var(--sub); font-size: 0.95rem; font-weight: 700; }
-  .fc-cell.missed .fc-empty { color: color-mix(in srgb, var(--sub) 80%, transparent); font-weight: 600; }
-  .fc-cell.missed { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--border) 45%, transparent) 7px 8px); }
-  .fc-stamp { margin: auto 0 0; color: var(--sub); font-size: 0.76rem; font-weight: 600; }
-  .fc-stamp.warn { color: var(--warn); }
-
-  /* 실제 시각 눈금 — 칸 너비가 시간 길이와 같다 */
-  .fc-ruler { position: relative; height: 22px; margin: 4px 0 0; }
   .fc-ruler span {
     position: absolute;
     left: var(--x);
-    top: 4px;
+    top: 10px;
     transform: translateX(-50%);
-    color: var(--sub);
-    font-size: 0.72rem;
-    font-weight: 600;
+    color: var(--muted);
+    font-size: 12px;
     white-space: nowrap;
   }
   .fc-ruler span:first-of-type { transform: none; }
   .fc-ruler span:last-of-type { transform: translateX(-100%); }
   .fc-nowline {
     position: absolute;
-    top: -3px;
-    width: 2px;
-    height: 9px;
-    margin-left: -1px;
-    border-radius: 1px;
+    bottom: -4px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
     background: var(--accent);
+    box-shadow: 0 0 0 3px var(--card);
   }
-  .fc-nowline[hidden] { display: none; }
+  .fc-elapsed[hidden], .fc-nowline[hidden] { display: none; }
 
-  .fc-summary { margin: 12px 0 0; color: var(--sub); font-size: 0.92rem; }
-  .fc-summary b { font-weight: 800; }
+  .fc-strip {
+    display: grid;
+    grid-template-columns: var(--cols);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fc-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px 20px 20px;
+  }
+  .fc-cell + .fc-cell { border-left: 1px solid var(--border-soft); }
+  .fc-cell.now { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+  .fc-when { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; }
+  .fc-when time { color: var(--muted); font-size: 13px; }
+  .fc-when b { font-weight: 600; }
+  .fc-cell.now .fc-when b { color: var(--accent); }
+  .fc-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .fc-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .fc-rows span { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fc-rows b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .fc-rows li:first-child b { font-size: 20px; letter-spacing: -0.01em; }
+  .fc-empty { margin: 0; color: var(--muted); font-size: 14px; }
+  .fc-stamp { margin: auto 0 0; color: var(--muted); font-size: 12px; }
+  .fc-stamp.warn { color: var(--warn); }
+
+  .fc-summary { margin: 12px 0 0; color: var(--sub); font-size: 14px; }
+  .fc-summary b { font-weight: 600; }
   .fc-summary b.flat { color: var(--text); }
-  .fc-summary-as { font-size: 0.82rem; }
+  .fc-summary .sep { margin: 0 8px; color: var(--rule); }
+  .fc-summary-as { color: var(--muted); }
 
   @media (max-width: 760px) {
-    .fc-strip { grid-template-columns: 1fr 1fr; }
-    .fc-cell { border-left: 0; border-top: 1px solid var(--border); }
-    .fc-cell:nth-child(2n) { border-left: 1px solid var(--border); }
-    .fc-cell:nth-child(-n + 2) { border-top: 0; }
+    .forecast { margin-top: 24px; }
+    .fc-title { font-size: 24px; }
+    .fc-top { margin-bottom: 16px; }
     .fc-ruler { display: none; }
+    .fc-strip { grid-template-columns: 1fr 1fr; }
+    .fc-cell { padding: 16px; }
+    .fc-cell + .fc-cell { border-left: 0; }
+    .fc-cell:nth-child(2n) { border-left: 1px solid var(--border-soft); }
+    .fc-cell:nth-child(n + 3) { border-top: 1px solid var(--border-soft); }
   }
   @media (max-width: 360px) {
-    .fc-cell { padding: 12px 12px 10px; }
-    .fc-rows li { font-size: 0.82rem; }
+    .fc-cell { padding: 12px; }
+    .fc-rows li { font-size: 13px; }
+    .fc-rows li:first-child b { font-size: 18px; }
   }
 </style>

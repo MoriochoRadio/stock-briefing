@@ -3,7 +3,6 @@
 // 데이터: scripts/intraday_kr.py(close 단계)가 intraday.json의 us_semi에 기록.
 import intraday from "../data/intraday.json";
 import { paras } from "../lib/market";
-import { TriangleAlert } from "@lucide/astro";
 
 const us = (intraday as any)?.us_semi ?? null;
 const stocks: any[] = us?.stocks ?? [];
@@ -15,69 +14,60 @@ const tone = (n: any) => (typeof n === "number" ? (n > 0 ? "up" : n < 0 ? "down"
 ---
 
 {us && stocks.length > 0 && (
-  <section class="ussemi-wrap" id="us-semi">
-  <h2 class="eyebrow">미국 반도체 연결 <span class="line"></span></h2>
-  <section class="ussemi">
-    <header class="us-head">
-      <div class="us-title">
-        <div>
-          <h3 class="us-name">미국 반도체 연결 분석</h3>
-          <span class="us-sub">
-            직전 미국 세션 {us.asof} 기준
-            {us.sox && <> · SOX <b class={tone(us.sox.change_pct)}>{pct(us.sox.change_pct)}</b></>}
-          </span>
-        </div>
-      </div>
-      <span class="us-note"><TriangleAlert size={14} aria-hidden="true" /> 대략 분석 · 한국장과의 연결고리 중심</span>
+  <section class="ussemi card" id="us-semi" aria-labelledby="us-semi-title">
+    <header class="panel-head">
+      <h2 id="us-semi-title">미국 반도체와의 연결</h2>
+      <span class="panel-asof">직전 미국 세션 {us.asof}{us.sox && <> · SOX <b class={tone(us.sox.change_pct)}>{pct(us.sox.change_pct)}</b></>}</span>
     </header>
 
-    <div class="us-cards">
-      {stocks.map((s: any) => (
-        <div class="us-card">
-          <div class="uc-row1">
-            <span class="uc-name">{s.name}</span>
-            <span class={`uc-price ${tone(s.change_pct)}`}>{usd(s.close)} <b>{pct(s.change_pct)}</b></span>
-          </div>
-          <div class="uc-chips">
-            <span class="chip">{s.trend}</span>
-            <span class="chip">RSI {typeof s.rsi14 === "number" ? s.rsi14.toFixed(0) : "—"}</span>
-            <span class={`chip ${s.macd_dir === "상승" ? "up" : s.macd_dir === "하락" ? "down" : ""}`}>MACD {s.macd_dir}</span>
-            <span class="chip">20일 {pct1(s.ret_20d)}</span>
-          </div>
-        </div>
-      ))}
+    <div class="table-wrap">
+      <table class="us-table">
+        <thead>
+          <tr>
+            <th scope="col">종목</th>
+            <th scope="col" class="num">종가</th>
+            <th scope="col" class="num">등락</th>
+            <th scope="col">추세</th>
+            <th scope="col">RSI</th>
+            <th scope="col">MACD</th>
+            <th scope="col" class="num">20일</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stocks.map((s: any) => (
+            <tr>
+              <th scope="row">{s.name}</th>
+              <td class="num strong">{usd(s.close)}</td>
+              <td class={`num strong ${tone(s.change_pct)}`}>{pct(s.change_pct)}</td>
+              <td>{s.trend}</td>
+              <td>{typeof s.rsi14 === "number" ? s.rsi14.toFixed(0) : "—"}</td>
+              <td class={s.macd_dir === "상승" ? "up" : s.macd_dir === "하락" ? "down" : ""}>{s.macd_dir}</td>
+              <td class={`num ${tone(s.ret_20d)}`}>{pct1(s.ret_20d)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
 
     <div class="us-read">
       {paras(us.read).map((p) => <p>{p}</p>)}
     </div>
-    {us.engine && us.engine !== "없음" && <span class="us-engine">분석: {us.engine}</span>}
-  </section>
+    <p class="panel-note">한국장과의 연결고리를 중심으로 한 대략적 해석입니다.{us.engine && us.engine !== "없음" && ` 분석 ${us.engine}`}</p>
   </section>
 )}
 
 <style>
-  .ussemi { margin: 6px 0 8px; }
-  .us-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .us-title { display: flex; align-items: center; gap: 11px; }
-  .us-name { margin: 0; font-size: 1.04rem; font-weight: 800; letter-spacing: -0.02em; }
-  .us-sub { font-size: 0.86rem; color: var(--sub); }
-  .us-sub b { font-weight: 800; }
-  .us-note { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--bg-soft); color: var(--sub); font-size: 0.8rem; font-weight: 600; }
-  .us-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-  @media (max-width: 640px) { .us-cards { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 380px) { .us-cards { grid-template-columns: 1fr; } }
-  .us-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--card); }
-  .uc-row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-  .uc-name { font-weight: 800; font-size: 0.92rem; }
-  .uc-price { font-size: 0.86rem; font-weight: 700; color: var(--text); white-space: nowrap; }
-  .uc-price b { margin-left: 3px; font-weight: 800; }
-  .uc-price.up b { color: var(--up); } .uc-price.down b { color: var(--down); }
-  .uc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip { padding: 2px 7px; border-radius: 4px; background: var(--bg-soft); color: var(--text); font-size: 0.8rem; font-weight: 600; }
-  .chip.up { color: var(--up); } .chip.down { color: var(--down); }
-  .us-read { font-size: 0.96rem; line-height: 1.78; color: var(--text); max-width: 76ch; }
-  .us-read p { margin: 0 0 8px; }
+  .ussemi { margin: 16px 0 0; padding: var(--pad); }
+  .panel-asof b { font-weight: 500; }
+  .us-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+  .us-table th, .us-table td { padding: 8px 12px 8px 0; text-align: left; font-weight: 400; }
+  .us-table thead th { padding-top: 0; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+  .us-table tbody th { font-weight: 600; }
+  .us-table tbody tr + tr th, .us-table tbody tr + tr td { border-top: 1px solid var(--border-soft); }
+  .us-table .num { text-align: right; }
+  .us-table .strong { font-weight: 600; }
+  .us-table th:last-child, .us-table td:last-child { padding-right: 0; }
+  .us-read { margin-top: 16px; font-size: 15px; line-height: 1.75; color: var(--text); max-width: 68ch; }
+  .us-read p { margin: 0 0 10px; }
   .us-read p:last-child { margin-bottom: 0; }
-  .us-engine { display: inline-block; margin-top: 10px; font-size: 0.8rem; color: var(--sub); }
 </style>

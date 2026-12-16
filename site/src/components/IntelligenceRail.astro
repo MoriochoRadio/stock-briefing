@@ -1,16 +1,13 @@
 ---
-import { BarChart3, BookOpenText, ChartNoAxesCombined, Eye, Layers3, Newspaper, SlidersHorizontal } from "@lucide/astro";
-
 const links = [
-  { href: "#focus", label: "핵심 신호", icon: Eye },
-  { href: "#workspace", label: "나의 데스크", icon: SlidersHorizontal },
-  { href: "#intraday", label: "한국장", icon: BarChart3 },
-  { href: "#charts", label: "차트", icon: ChartNoAxesCombined, optional: true },
-  { href: "#relative-strength", label: "상대 강도", icon: ChartNoAxesCombined, optional: true },
-  { href: "#market-replay", label: "리플레이", icon: Layers3, optional: true },
-  { href: "#news", label: "뉴스", icon: Newspaper, optional: true },
-  { href: "#narrative-delta", label: "브리핑 변화", icon: BookOpenText, optional: true },
-  { href: "#briefing", label: "오늘의 브리핑", icon: BookOpenText },
+  { href: "#focus", label: "핵심 신호" },
+  { href: "#intraday", label: "한국장" },
+  { href: "#charts", label: "차트", optional: true },
+  { href: "#quotes", label: "관심 종목" },
+  { href: "#relative-strength", label: "비교", optional: true },
+  { href: "#workspace", label: "나의 관찰" },
+  { href: "#news", label: "뉴스 기록", optional: true },
+  { href: "#briefing", label: "브리핑" },
 ];
 ---
 
@@ -18,13 +15,12 @@ const links = [
   <div class="intel-rail-inner">
     <div class="intel-rail-scroll">
       <ul class="intel-rail-links">
-        {links.map((link) => {
-          const Icon = link.icon;
-          return <li data-rail-optional={link.optional ? "" : undefined}><a href={link.href} class="intel-rail-link"><Icon size={15} aria-hidden="true" /><span>{link.label}</span></a></li>;
-        })}
+        {links.map((link) => (
+          <li data-rail-optional={link.optional ? "" : undefined}><a href={link.href} class="intel-rail-link">{link.label}</a></li>
+        ))}
       </ul>
     </div>
-    <div class="density-switch" role="group" aria-label="정보 밀도">
+    <div class="density-switch segmented" role="group" aria-label="정보 밀도">
       <button type="button" data-density="full" class="active" aria-pressed="true">전체</button>
       <button type="button" data-density="focus" aria-pressed="false">핵심만</button>
     </div>
@@ -61,68 +57,81 @@ const links = [
     try { mode = localStorage.getItem(key) === "focus" ? "focus" : "full"; } catch (_) {}
     apply(mode);
     buttons.forEach((button) => button.addEventListener("click", () => apply(button.dataset.density ?? "full")));
+
+    // 지금 보고 있는 구역을 탭에 표시
+    const tabLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>(".intel-rail-link"));
+    const sections = tabLinks
+      .map((a) => document.querySelector<HTMLElement>(a.getAttribute("href") ?? ""))
+      .filter((el): el is HTMLElement => Boolean(el));
+    const mark = () => {
+      const top = (root.getBoundingClientRect().bottom || 0) + 24;
+      let current: HTMLElement | null = null;
+      let best = -Infinity;
+      for (const sec of sections) {
+        if (sec.offsetParent === null) continue;
+        const y = sec.getBoundingClientRect().top;
+        if (y <= top && y > best + 1) { current = sec; best = y; }
+      }
+      tabLinks.forEach((a) => {
+        const on = current !== null && a.getAttribute("href") === "#" + current.id;
+        a.classList.toggle("active", on);
+        if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      });
+    };
+    let raf = 0;
+    window.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(mark); }, { passive: true });
+    mark();
   }
 </script>
 
 <style>
   .intel-rail {
     position: sticky;
-    top: var(--topbar-h, 61px);
+    top: var(--topbar-h, 57px);
     z-index: 40;
-    margin: 0 -20px 6px;
-    padding: 0 20px;
+    margin: 24px -24px 0;
+    padding: 0 24px;
     background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
-  .intel-rail-inner { display: flex; align-items: center; gap: 12px; }
-  .intel-rail-scroll { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .intel-rail-inner { display: flex; align-items: center; gap: 16px; }
+  .intel-rail-scroll { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
   .intel-rail-scroll::-webkit-scrollbar { display: none; }
-  .intel-rail-links { display: flex; gap: 2px; min-width: max-content; margin: 0; padding: 0 24px 0 0; list-style: none; }
+  .intel-rail-links { display: flex; gap: 0; min-width: max-content; margin: 0; padding: 0 24px 0 0; list-style: none; }
   .intel-rail-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    color: var(--sub);
-    font-size: 0.86rem;
-    font-weight: 600;
+    min-height: 48px;
+    padding: 0 12px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
-    transition: color 0.15s, background-color 0.15s;
+    transition: color 0.15s;
   }
-  .intel-rail-link svg { opacity: 0.8; }
-  .intel-rail-link:hover { color: var(--text); background: var(--card-hover); }
-  .density-switch {
-    display: inline-flex;
-    flex: none;
-    padding: 3px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg-soft);
+  .intel-rail-links li:first-child .intel-rail-link { padding-left: 0; }
+  .intel-rail-link:hover { color: var(--text); }
+  .intel-rail-link.active { color: var(--text); }
+  .intel-rail-link.active::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 2px;
+    background: var(--text);
   }
-  .density-switch button {
-    min-height: 34px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 5px;
-    color: var(--sub);
-    background: transparent;
-    font: inherit;
-    font-size: 0.84rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .density-switch button:hover { color: var(--text); }
-  .density-switch button.active { color: var(--text); background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+  .intel-rail-links li:first-child .intel-rail-link.active::after { left: 0; }
+  @media (min-width: 761px) and (pointer: fine) { .density-switch button { min-height: 30px; } }
   .intel-rail-note {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
-  @media (max-width: 520px) {
-    .intel-rail { margin: 0 -14px 6px; padding: 0 14px; }
+  @media (max-width: 640px) {
+    .intel-rail { margin: 20px -16px 0; padding: 0 16px; }
     .intel-rail-inner { gap: 8px; }
-    .density-switch button { padding: 0 9px; }
+    .density-switch button { padding: 0 8px; min-width: 0; }
   }
 </style>

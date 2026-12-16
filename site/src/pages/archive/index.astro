@@ -35,12 +35,10 @@ function calendar(month: string) {
 ---
 
 <Base title="아카이브 — 아침 시장 브리핑">
-  <header class="hero">
-    <h1 class="hero-date">브리핑 아카이브</h1>
-    <p class="hero-sum">지난 브리핑을 월별로 모았습니다. 총 {all.length}건.</p>
+  <header class="page-head">
+    <h1>브리핑 아카이브</h1>
+    <p>지난 브리핑 {all.length}건{all[0] && <> · 최근 <a class="text-link" href={`${base}briefings/${all[0].id}/`}>{all[0].id}</a></>}. 날짜를 누르면 그날 아침 브리핑이 열립니다.</p>
   </header>
-  <ArchiveReplay />
-  <PersonalArchiveLens />
 
   {months.length === 0 && (
     <div class="card empty">
@@ -48,41 +46,62 @@ function calendar(month: string) {
       <p class="empty-sub">첫 워크플로 실행 후 날짜별 브리핑이 여기에 쌓입니다.</p>
     </div>
   )}
-  {months.map((m) => {
-    const cal = calendar(m);
-    return (
-      <section class="month" aria-labelledby={`m-${m}`}>
-        <h2 class="eyebrow" id={`m-${m}`}>{cal.label} <small>{byMonth[m].length}건</small> <span class="line"></span></h2>
-        <div class="cal" role="list">
-          {WEEK.map((w, i) => <span class:list={["wd", { weekend: i >= 5 }]} aria-hidden="true">{w}</span>)}
-          {Array.from({ length: cal.lead }).map(() => <span class="pad" aria-hidden="true"></span>)}
-          {cal.cells.map((c) =>
-            c.has ? (
-              <a class="day has" role="listitem" href={`${base}briefings/${c.id}/`} aria-label={`${cal.label} ${c.day}일 브리핑`}>
-                <time datetime={c.id}>{c.day}</time>
-              </a>
-            ) : (
-              <span class:list={["day", { weekend: c.weekend }]} aria-hidden="true">{c.day}</span>
-            )
-          )}
-          {Array.from({ length: cal.trail }).map(() => <span class="pad" aria-hidden="true"></span>)}
-        </div>
-      </section>
-    );
-  })}
+  <div class="months">
+    {months.map((m) => {
+      const cal = calendar(m);
+      return (
+        <section class="month card" aria-labelledby={`m-${m}`}>
+          <header class="panel-head">
+            <h2 id={`m-${m}`}>{cal.label}</h2>
+            <span class="panel-asof">{byMonth[m].length}건</span>
+          </header>
+          <div class="cal" role="list">
+            {WEEK.map((w, i) => <span class:list={["wd", { weekend: i >= 5 }]} aria-hidden="true">{w}</span>)}
+            {Array.from({ length: cal.lead }).map(() => <span class="pad" aria-hidden="true"></span>)}
+            {cal.cells.map((c) =>
+              c.has ? (
+                <a class="day has" role="listitem" href={`${base}briefings/${c.id}/`} aria-label={`${cal.label} ${c.day}일 브리핑`}>
+                  <time datetime={c.id}>{c.day}</time>
+                </a>
+              ) : (
+                <span class:list={["day", { weekend: c.weekend }]} aria-hidden="true">{c.day}</span>
+              )
+            )}
+            {Array.from({ length: cal.trail }).map(() => <span class="pad" aria-hidden="true"></span>)}
+          </div>
+        </section>
+      );
+    })}
+  </div>
+
+  <h2 class="eyebrow">기록 비교 <small>수집된 종가 기준</small></h2>
+  <div class="tools">
+    <ArchiveReplay />
+    <PersonalArchiveLens />
+  </div>
 </Base>
 
 <style>
-  .month { margin-bottom: 8px; }
-  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; max-width: 560px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); }
-  .wd { padding: 6px 0; background: var(--bg-soft); color: var(--sub); font-size: 0.8rem; font-weight: 700; text-align: center; }
-  .pad { background: var(--card); }
-  .day { display: flex; align-items: center; justify-content: center; min-height: 46px; background: var(--card); color: color-mix(in srgb, var(--sub) 60%, var(--card)); font-size: 0.9rem; font-weight: 600; }
-  .day.weekend, .wd.weekend { color: color-mix(in srgb, var(--sub) 45%, var(--card)); }
-  .day.has { color: var(--accent); background: var(--accent-soft); font-weight: 800; text-decoration: none; transition: background-color .15s; }
-  .day.has:hover { background: var(--accent); color: var(--accent-ink); }
-  .day.has:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .empty { padding: 26px 22px; }
+  .page-head { margin: 32px 0 24px; }
+  .page-head h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.3; }
+  .page-head p { margin: 6px 0 0; color: var(--sub); font-size: 15px; }
+  .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .month { padding: var(--pad); }
+  .month .panel-head { margin-bottom: 8px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .wd { padding: 4px 0 6px; color: var(--muted); font-size: 12px; text-align: center; }
+  .day { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .day.weekend { color: color-mix(in srgb, var(--muted) 60%, var(--card)); }
+  .day.has { color: var(--text); background: var(--bg-soft); font-weight: 600; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+  .day.has:hover { background: var(--ink); color: var(--ink-text); }
+  .day.has:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tools { display: grid; gap: 16px; }
+  .empty { padding: var(--pad); }
   .empty p { margin: 0 0 4px; }
-  .empty-sub { color: var(--sub); font-size: 0.88rem; }
+  .empty-sub { color: var(--sub); font-size: 14px; }
+  @media (max-width: 640px) {
+    .page-head { margin: 24px 0 16px; }
+    .page-head h1 { font-size: 24px; }
+    .month { padding: 16px 12px; }
+  }
 </style>

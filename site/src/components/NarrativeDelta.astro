@@ -1,6 +1,5 @@
 ---
 import { getCollection } from "astro:content";
-import { ArrowLeftRight, BookOpenCheck, CirclePlus, Repeat2, TrendingDown } from "@lucide/astro";
 import { base } from "../lib/base";
 
 const THEME_DEFS = [
@@ -34,35 +33,30 @@ const initial = diff(initialCurrent, initialPrevious);
 ---
 
 {records.length > 1 && (
-  <section id="narrative-delta" class="narrative-delta" data-narrative-delta aria-labelledby="narrative-delta-title">
-    <section class="narrative-card card">
-      <header class="narrative-head">
-        <div>
-          <h2 id="narrative-delta-title">브리핑에서 무엇이 달라졌나</h2>
-          <p>날짜별 브리핑의 <b>구조화된 주제 언급</b>을 비교해 새로 부각된 항목, 계속 관찰되는 항목, 이번에는 줄어든 항목을 나눠 봅니다.</p>
-        </div>
-        <a class="narrative-archive" href={`${base}archive/`}><ArrowLeftRight size={14} /> 가격 기록 비교</a>
-      </header>
-      <div class="narrative-controls">
-        <label>기준 브리핑
-          <select data-delta-current>
-            {records.map((record) => <option value={record.id} selected={record.id === initialCurrent?.id}>{record.id}</option>)}
-          </select>
-        </label>
-        <div class="narrative-arrow" aria-hidden="true"><ArrowLeftRight size={16} /></div>
-        <label>비교 브리핑
-          <select data-delta-previous>
-            {records.map((record) => <option value={record.id} selected={record.id === initialPrevious?.id}>{record.id}</option>)}
-          </select>
-        </label>
-      </div>
-      <div class="delta-grid" aria-live="polite">
-        <article class="delta-card introduced"><header><CirclePlus size={15} /><span>새로 부각</span></header><div data-delta-introduced>{initial.introduced.length ? initial.introduced.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>새로운 구조화 테마 없음</em>}</div></article>
-        <article class="delta-card carried"><header><Repeat2 size={15} /><span>계속 관찰</span></header><div data-delta-carried>{initial.carried.length ? initial.carried.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>겹치는 구조화 테마 없음</em>}</div></article>
-        <article class="delta-card faded"><header><TrendingDown size={15} /><span>이번에는 약화</span></header><div data-delta-faded>{initial.faded.length ? initial.faded.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>약화된 구조화 테마 없음</em>}</div></article>
-      </div>
-      <p class="narrative-foot">이 비교는 키워드·주제 사전 기반의 언급 변화이며, 뉴스의 중요도·사실성·영향도를 자동 판정하거나 미래 흐름을 예측하지 않습니다.</p>
-    </section>
+  <section id="narrative-delta" class="narrative-card card" data-narrative-delta aria-labelledby="narrative-delta-title">
+    <header class="panel-head">
+      <h2 id="narrative-delta-title">브리핑 주제 변화</h2>
+      <a class="text-link" href={`${base}archive/`}>아카이브</a>
+    </header>
+    <div class="narrative-controls">
+      <label><span>기준</span>
+        <select data-delta-current>
+          {records.map((record) => <option value={record.id} selected={record.id === initialCurrent?.id}>{record.id}</option>)}
+        </select>
+      </label>
+      <span class="narrative-vs" aria-hidden="true">vs</span>
+      <label><span>비교</span>
+        <select data-delta-previous>
+          {records.map((record) => <option value={record.id} selected={record.id === initialPrevious?.id}>{record.id}</option>)}
+        </select>
+      </label>
+    </div>
+    <dl class="delta-list" aria-live="polite">
+      <div class="introduced"><dt>새로 부각</dt><dd data-delta-introduced>{initial.introduced.length ? initial.introduced.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>없음</em>}</dd></div>
+      <div class="carried"><dt>계속 언급</dt><dd data-delta-carried>{initial.carried.length ? initial.carried.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>없음</em>}</dd></div>
+      <div class="faded"><dt>줄어듦</dt><dd data-delta-faded>{initial.faded.length ? initial.faded.map((id) => <span class="theme-pill">{labels[id]}</span>) : <em>없음</em>}</dd></div>
+    </dl>
+    <p class="panel-note">주제 사전에 맞춘 언급 변화입니다. 중요도나 앞으로의 흐름을 판정하지 않습니다.</p>
     <script type="application/json" id="narrative-delta-data" set:html={JSON.stringify({ records, labels })} />
   </section>
 )}
@@ -85,9 +79,9 @@ const initial = diff(initialCurrent, initialPrevious);
       const current = records.find((record: any) => record.id === currentSelect?.value) ?? records[0];
       const previous = records.find((record: any) => record.id === previousSelect?.value) ?? records[1];
       const now = new Set(current?.themes ?? []), before = new Set(previous?.themes ?? []);
-      renderPills("[data-delta-introduced]", [...now].filter((id) => !before.has(id)), "새로운 구조화 테마 없음");
-      renderPills("[data-delta-carried]", [...now].filter((id) => before.has(id)), "겹치는 구조화 테마 없음");
-      renderPills("[data-delta-faded]", [...before].filter((id) => !now.has(id)), "약화된 구조화 테마 없음");
+      renderPills("[data-delta-introduced]", [...now].filter((id) => !before.has(id)), "없음");
+      renderPills("[data-delta-carried]", [...now].filter((id) => before.has(id)), "없음");
+      renderPills("[data-delta-faded]", [...before].filter((id) => !now.has(id)), "없음");
     };
     currentSelect?.addEventListener("change", render);
     previousSelect?.addEventListener("change", render);
@@ -95,8 +89,17 @@ const initial = diff(initialCurrent, initialPrevious);
 </script>
 
 <style>
-  .narrative-delta { margin:18px 0; }.narrative-card { padding:19px; overflow:hidden; background:var(--card); }.narrative-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }.narrative-cap { display:inline-flex; align-items:center; gap:6px; margin:0 0 5px; color:var(--accent); font-family:var(--font-num); font-size:.76rem; font-weight:800; letter-spacing:0; }.narrative-head h2 { margin:0; font-size:1.12rem; letter-spacing:-.025em; }.narrative-head p:not(.narrative-cap) { max-width:60ch; margin:6px 0 0; color:var(--sub); font-size:.8rem; line-height:1.6; }.narrative-head p b { color:var(--text); }.narrative-archive { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 9px; border:1px solid var(--border); border-radius:8px; color:var(--sub); background:color-mix(in srgb,var(--bg) 25%,transparent); font-size:.76rem; font-weight:700; text-decoration:none; }.narrative-archive:hover { color:var(--accent); border-color:color-mix(in srgb,var(--accent) 44%,var(--border)); }
-  .narrative-controls { display:grid; grid-template-columns:1fr 25px 1fr; align-items:end; gap:8px; margin:15px 0 11px; padding:10px; border:1px solid var(--border); border-radius:11px; background:color-mix(in srgb,var(--bg) 22%,var(--card)); }.narrative-controls label { display:grid; gap:5px; color:var(--sub); font-size:.76rem; font-weight:700; }.narrative-controls select { height:33px; padding:0 8px; border:1px solid var(--border); border-radius:7px; color:var(--text); background:var(--card); font-family:var(--font-num); font-size:.75rem; }.narrative-controls select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }.narrative-arrow { display:grid; place-items:center; height:33px; color:var(--accent); }
-  .delta-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }.delta-card { min-height:107px; padding:11px; border:1px solid var(--border); border-radius:10px; background:color-mix(in srgb,var(--card) 93%,var(--bg)); }.delta-card header { display:flex; align-items:center; gap:5px; margin-bottom:9px; font-size:.76rem; font-weight:800; }.delta-card header svg { width:14px; }.delta-card.introduced header { color:var(--up); }.delta-card.carried header { color:var(--accent); }.delta-card.faded header { color:var(--sub); }.delta-card > div { display:flex; flex-wrap:wrap; gap:5px; }.theme-pill { padding:4px 6px; border:1px solid var(--border); border-radius:6px; color:var(--text); background:color-mix(in srgb,var(--bg) 28%,transparent); font-size:.76rem; font-weight:700; }.delta-card em { color:var(--sub); font-size:.76rem; font-style:normal; line-height:1.45; }.narrative-foot { margin:10px 1px 0; color:var(--sub); font-size:.76rem; line-height:1.5; }
-  @media (max-width:620px) { .narrative-card { padding:16px; }.narrative-head { flex-direction:column; }.delta-grid { grid-template-columns:1fr; }.delta-card { min-height:auto; }.narrative-controls { grid-template-columns:1fr; }.narrative-arrow { transform:rotate(90deg); } }
+  .narrative-card { padding: var(--pad); min-width: 0; }
+  .narrative-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; margin: 0 0 16px; }
+  .narrative-controls label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .narrative-controls select { min-height: 40px; padding: 0 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--text); background: var(--card); font: inherit; font-size: 14px; }
+  .narrative-vs { padding-bottom: 10px; color: var(--muted); font-size: 13px; }
+  .delta-list { display: grid; gap: 0; margin: 0; }
+  .delta-list > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+  .delta-list dt { color: var(--sub); font-size: 13px; }
+  .delta-list .introduced dt { color: var(--text); font-weight: 600; }
+  .delta-list dd { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
+  .delta-list :global(.theme-pill) { padding: 2px 8px; border-radius: 6px; background: var(--bg-soft); color: var(--text); font-size: 13px; }
+  .delta-list .faded :global(.theme-pill) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--rule); }
+  .delta-list :global(em) { color: var(--muted); font-size: 13px; font-style: normal; }
 </style>

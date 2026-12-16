@@ -37,50 +37,60 @@ if (latest) ({ Content } = await render(latest));
 
   <IntelligenceRail />
 
-  <MarketFocus />
-
-  <PersonalWorkspace />
-
-  <ObservationRules />
-
-  <DataStatus />
-
-  <div data-density-section="optional">
-    <MarketMood />
+  <div class="home-grid">
+    <div class="home-main">
+      <MarketFocus />
+      <IntradayTimeline />
+      <UsSemiReport />
+      <div data-density-section="optional">
+        <StockCharts />
+        <div class="stack-gap"><MarketMood part="sectors" /></div>
+      </div>
+    </div>
+    <aside class="home-rail" aria-label="시세·시장 분위기·헤드라인">
+      <QuoteCards />
+      <div data-density-section="optional" class="rail-stack">
+        <MarketMood part="gauge" />
+        <NewsHeadlines />
+      </div>
+    </aside>
   </div>
 
-  <IntradayTimeline />
+  <div data-density-section="optional">
+    <h2 class="eyebrow">비교 <small>같은 시작점 100 기준</small></h2>
+    <div class="pair pair-wide">
+      <RelativeStrength />
+      <EcosystemPulse />
+    </div>
+    <div class="pair">
+      <MarketReplay />
+      <MarketChart />
+    </div>
+  </div>
+
+  <h2 class="eyebrow">나의 관찰 <small>이 브라우저에만 저장</small></h2>
+  <PersonalWorkspace />
+  <ObservationRules />
 
   <div data-density-section="optional">
-    <StockCharts />
-    <RelativeStrength />
-    <MarketReplay />
-    <EcosystemPulse />
-    <UsSemiReport />
-
-    <h2 class="eyebrow">주요 시세 <span class="line"></span></h2>
-    <QuoteCards />
-
-    <h2 class="eyebrow">지수 추이 <span class="line"></span></h2>
-    <MarketChart />
-
-    <h2 class="eyebrow" id="news">주요 헤드라인 <span class="line"></span></h2>
-    <NewsHeadlines />
-    <NewsDelta />
+    <h2 class="eyebrow" id="news">뉴스 기록</h2>
+    <div class="pair">
+      <NewsDelta />
+      <NarrativeDelta />
+    </div>
     <EventTimeline />
-    <NarrativeDelta />
   </div>
 
   <div id="briefing">
-    <h2 class="eyebrow">오늘의 브리핑 <span class="line"></span></h2>
+    <h2 class="eyebrow">오늘의 브리핑</h2>
   {latest ? (
     <BriefingArticle>
       <Content />
     </BriefingArticle>
   ) : (
     <div class="card empty">
-      <p><strong>아직 브리핑이 없습니다.</strong></p>
-      <p class="empty-sub">첫 워크플로 실행 후 아침 브리핑과 시세 카드가 여기에 채워집니다.</p>
+      <p><strong>아직 브리핑이 없습니다</strong></p>
+      <p class="empty-sub">첫 워크플로 실행 후 아침 브리핑이 여기에 채워집니다.</p>
     </div>
   )}
   </div>
@@ -88,53 +98,61 @@ if (latest) ({ Content } = await render(latest));
   <div data-density-section="optional">
   {recent.length > 0 && (
     <section class="recent">
-      <h2 class="eyebrow">지난 브리핑 <span class="line"></span></h2>
-      <div class="list">
-        {recent.map((b, i) => (
+      <h2 class="eyebrow">지난 브리핑</h2>
+      <div class="list card">
+        {recent.map((b) => (
           <a class="item" href={`${base}briefings/${b.id}/`}>
-            <strong>{b.id}</strong>
-            <ChevronRight size={16} class="go" />
+            <span>{b.id}</span>
+            <ChevronRight size={16} class="go" aria-hidden="true" />
           </a>
         ))}
       </div>
-      <a class="more" href={`${base}archive/`}>전체 아카이브 보기 <ArrowRight size={16} aria-hidden="true" /></a>
+      <a class="more text-link" href={`${base}archive/`}>전체 아카이브 <ArrowRight size={16} aria-hidden="true" /></a>
     </section>
   )}
   </div>
+
+  <DataStatus />
 </Base>
 
 <style>
-  .list { display: grid; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 24px; align-items: start; }
+  .home-rail { display: grid; gap: 16px; margin-top: 16px; }
+  @media (min-width: 1080px) {
+    .home-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+    .home-rail { margin-top: 24px; }
+  }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .pair + .pair { margin-top: 16px; }
+  @media (min-width: 1080px) {
+    .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .pair-wide { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  }
+  .rail-stack { display: grid; gap: 16px; }
+  .stack-gap { margin-top: 16px; }
+
+  .list { display: grid; overflow: hidden; }
   .item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 48px;
-    padding: 0 18px;
-    border-top: 1px solid var(--border);
+    min-height: 52px;
+    padding: 0 var(--pad);
+    border-top: 1px solid var(--border-soft);
     text-decoration: none;
     color: var(--text);
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     transition: background-color 0.15s;
   }
   .item:first-child { border-top: 0; }
   .item:hover { background: var(--card-hover); }
-  .item :global(.go) { color: var(--sub); transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
-  @media (hover: hover) and (pointer: fine) {
-    .item:hover :global(.go) { transform: translateX(3px); color: var(--accent); }
-  }
-  .more {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-top: 6px;
-    gap: 6px;
-    color: var(--accent);
-    font-size: 0.92rem;
-    font-weight: 700;
-  }
-  .empty { padding: 26px 22px; }
+  .item :global(.go) { color: var(--muted); }
+  .more { min-height: 44px; margin-top: 4px; }
+  .empty { padding: var(--pad); }
+  /* 홈에선 브리핑 목차가 페이지 바로가기 막대 아래에 붙는다 */
+  #briefing :global(.toc) { top: calc(var(--topbar-h, 57px) + 49px); }
   .empty p { margin: 0 0 4px; }
-  .empty-sub { color: var(--sub); font-size: 0.9rem; }
+  .empty-sub { color: var(--sub); font-size: 14px; }
 </style>

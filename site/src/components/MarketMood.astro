@@ -4,7 +4,6 @@ import sentiment from "../data/sentiment.json";
 import SectorHeatmap from "./SectorHeatmap.astro";
 import { kindOf } from "../lib/groups";
 import { summarize, avgText } from "../lib/market";
-import { Activity, TrendingUp, TrendingDown, Minus, Gauge } from "@lucide/astro";
 
 // 상단 '시장 분위기'.
 //  - 내 관심종목: 워치리스트 개별주(history 최신)
@@ -31,7 +30,6 @@ const staleNote = [["us", "미국"], ["kr", "한국"]]
   )
   .join(" · ");
 
-const ToneIcon = (tone) => (tone === "up" ? TrendingUp : tone === "down" ? TrendingDown : Minus);
 
 const groups = [
   { name: "내 관심종목", items: watchStocks },
@@ -44,50 +42,69 @@ const groups = [
 
 // 공포·탐욕 게이지: 점수(0~100) → 색/라벨 톤
 const fngTone = fng ? (fng.rating.includes("greed") ? "up" : fng.rating.includes("fear") ? "down" : "flat") : "flat";
-const show = groups.length > 0 || fng;
+// part: "all"(기본) · "gauge"(심리·상승하락 비율만) · "sectors"(업종 히트맵만)
+const { part = "all" } = Astro.props as { part?: "all" | "gauge" | "sectors" };
+const show = part === "sectors" ? us.length + kr.length > 0 : groups.length > 0 || fng;
 ---
 
-{show && (
+{show && part === "sectors" && (
+  <section class="mood card" id="sectors" aria-labelledby="sectors-title">
+    <div class="mood-head">
+      <h2 id="sectors-title" class="mood-title">업종별 등락</h2>
+      {sentiment.asOf && <span class="asof">섹터 ETF · {sentiment.asOf.slice(5).replace("-", ".")} 수집</span>}
+    </div>
+    <SectorHeatmap us={us} kr={kr} bare />
+    {staleNote && <p class="panel-note">{staleNote}</p>}
+  </section>
+)}
+{show && part !== "sectors" && (
   <section class="mood card" aria-labelledby="mood-title">
     <div class="mood-head">
-      <Activity size={16} aria-hidden="true" /> <h2 id="mood-title" class="mood-title">오늘의 시장 분위기</h2>
-      {sentiment.asOf && <span class="asof">{sentiment.asOf} 기준{staleNote && <> · {staleNote}</>}</span>}
+      <h2 id="mood-title" class="mood-title">시장 분위기</h2>
+      {sentiment.asOf && <span class="asof">{sentiment.asOf.slice(5).replace("-", ".")} 수집</span>}
     </div>
 
     {fng && (
       <div class="fng">
         <div class="fng-top">
-          <span class="fng-title"><Gauge size={14} /> 공포·탐욕 지수 <span class="fng-src">미국 · CNN</span></span>
+          <span class="fng-title">공포·탐욕 지수 <span class="fng-src">미국 · CNN</span></span>
           <span class={`fng-score ${fngTone}`}>{fng.score}<em>{fng.label}</em></span>
         </div>
-        <div class="fng-track"><span class="fng-marker" style={`--p:${fng.score}%`}></span></div>
-        <div class="fng-scale"><span>공포</span><span>중립</span><span>탐욕</span></div>
+        <div class="fng-track" role="img" aria-label={`0~100 중 ${fng.score}`}><i></i><i></i><i></i><i></i><i></i><span class="fng-marker" style={`--p:${fng.score}%`}></span></div>
+        <div class="fng-scale"><span>극단적 공포</span><span>중립</span><span>극단적 탐욕</span></div>
       </div>
     )}
 
     {groups.length > 0 && (
+      <>
+      <p class="mood-sub"><span>상승 · 하락 종목 수</span><span>평균 등락</span></p>
       <div class="mood-grid">
         {groups.map((g) => {
-          const Icon = ToneIcon(g.s.tone);
-          return (
+                    return (
             <div class="mood-cell">
-              <div class="mood-cell-top">
-                <span class="mc-name">{g.name}</span>
-                <span class={`mc-label ${g.s.tone}`}><Icon size={14} /> {g.s.label}</span>
-              </div>
+              <span class="mc-name">{g.name}</span>
               <div class="mood-bar">
                 <span class="seg up" style={`--w:${g.s.upPct}%`}></span>
                 <span class="seg down" style={`--w:${g.s.downPct}%`}></span>
               </div>
-              <div class="mc-meta">
-                <span class="up">{g.s.ups}↑</span> <span class="down">{g.s.downs}↓</span> · 평균 {avgText(g.s.avg)}
+              <div class="mc-meta" aria-label={`상승 ${g.s.ups}, 하락 ${g.s.downs}, 평균 ${avgText(g.s.avg)}`}>
+                <span class="up">{g.s.ups}</span><span class="slash">/</span><span class="down">{g.s.downs}</span> <b class={g.s.tone}>{avgText(g.s.avg)}</b>
               </div>
             </div>
           );
         })}
       </div>
+      </>
     )}
 
-    <SectorHeatmap us={us} kr={kr} />
+    {part === "all" && <SectorHeatmap us={us} kr={kr} />}
+    {part === "all" && staleNote && <p class="panel-note">{staleNote}</p>}
   </section>
 )}
+
+<style>
+  .mood-sub { display: flex; justify-content: space-between; margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+  .mc-meta .slash { margin: 0 2px; color: var(--rule); }
+  .mc-meta b { display: inline-block; min-width: 56px; margin-left: 8px; font-weight: 500; text-align: right; }
+  .mc-meta b.flat { color: var(--sub); }
+</style>

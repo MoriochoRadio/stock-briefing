@@ -1,6 +1,5 @@
 ---
 import historyData from "../data/history.json";
-import { Activity, BadgeCheck, BellOff, ChartNoAxesCombined, CircleGauge, SlidersHorizontal } from "@lucide/astro";
 
 const history = (historyData as any[]).filter((entry) => entry?.date && Array.isArray(entry?.quotes)).sort((left, right) => left.date.localeCompare(right.date));
 const latest = history.at(-1);
@@ -11,31 +10,28 @@ const payload = history.map((snap: any) => ({
 ---
 
 {latest && (
-  <section class="rules-library" data-rules-library aria-labelledby="rules-library-title">
-    <section class="rules-card card">
-      <header class="rules-head">
-        <div>
-          <h2 id="rules-library-title">나의 관찰 규칙 라이브러리</h2>
-          <p>선택한 관심 종목에 대해 <b>변동폭·기간 모멘텀·방향 일치</b>를 조합해 화면에서만 상태를 확인합니다.</p>
-        </div>
-        <span class="rules-local"><BellOff size={14} /> 알림·서버 저장 없음</span>
-      </header>
-      <div class="rules-options" role="group" aria-label="활성 관찰 규칙">
-        <button type="button" data-rule="move" aria-pressed="true"><Activity size={14} /><span>변동폭</span><small>당일 절대 등락</small></button>
-        <button type="button" data-rule="momentum" aria-pressed="true"><ChartNoAxesCombined size={14} /><span>기간 모멘텀</span><small>선택 기간 수익률</small></button>
-        <button type="button" data-rule="alignment" aria-pressed="false"><CircleGauge size={14} /><span>방향 일치</span><small>당일·기간 방향</small></button>
+  <section class="rules-card card" id="rules" data-rules-library aria-labelledby="rules-library-title">
+    <header class="panel-head">
+      <h2 id="rules-library-title">관찰 규칙</h2>
+      <span class="panel-asof">알림·서버 저장 없음</span>
+    </header>
+    <div class="rules-bar">
+      <div class="rules-options" role="group" aria-label="켜 둘 관찰 규칙">
+        <button type="button" data-rule="move" aria-pressed="true" title="당일 절대 등락이 기준 이상">변동폭</button>
+        <button type="button" data-rule="momentum" aria-pressed="true" title="선택 기간 수익률이 플러스">기간 모멘텀</button>
+        <button type="button" data-rule="alignment" aria-pressed="false" title="당일과 기간 방향이 같음">방향 일치</button>
       </div>
       <div class="rules-settings">
-        <label>당일 변동폭 기준 <span><input data-rules-threshold type="range" min="1" max="8" step="0.5" value="3" /><output data-rules-threshold-output>±3.0%</output></span></label>
-        <label>기간 기준
+        <label><span>변동폭 기준</span> <span class="range-row"><input data-rules-threshold type="range" min="1" max="8" step="0.5" value="3" /><output data-rules-threshold-output>±3.0%</output></span></label>
+        <label><span>기간</span>
           <select data-rules-period><option value="5">최근 5개 기록</option><option value="10">최근 10개 기록</option><option value="20">최근 20개 기록</option></select>
         </label>
-        <p data-rules-count><BadgeCheck size={14} /> 규칙을 계산하는 중입니다.</p>
       </div>
-      <div class="rules-grid" data-rules-grid aria-live="polite"></div>
-      <p class="rules-empty" data-rules-empty hidden>나의 관찰 데스크에서 종목을 추가하면, 이곳에서 규칙 충족 여부를 함께 볼 수 있습니다.</p>
-      <footer><BadgeCheck size={14} /> 규칙은 수집된 종가와 등락률을 기계적으로 분류합니다. 중요도·인과관계·향후 수익을 뜻하지 않으며 매매 권유가 아닙니다.</footer>
-    </section>
+    </div>
+    <p class="rules-count" data-rules-count>규칙을 계산하는 중입니다</p>
+    <div class="rules-grid" data-rules-grid aria-live="polite"></div>
+    <p class="rules-empty" data-rules-empty hidden>관찰 종목을 고르면 여기서 규칙 충족 여부를 함께 봅니다.</p>
+    <p class="panel-note">수집된 종가와 등락률을 기계적으로 나눈 결과입니다. 중요도·인과관계·향후 수익을 뜻하지 않습니다.</p>
     <script type="application/json" id="rules-history" set:html={JSON.stringify(payload)} />
   </section>
 )}
@@ -101,13 +97,13 @@ const payload = history.map((snap: any) => ({
         if (satisfied) hits++;
         const card = document.createElement("article");
         card.className = `rule-item ${satisfied ? "satisfied" : "watch"}`;
-        card.innerHTML = `<header><div><span>${quote.name}</span><small>${ticker}</small></div><strong class="${daily !== null && daily > 0 ? "up" : daily !== null && daily < 0 ? "down" : "flat"}">${pct(daily)}</strong></header><div class="rule-metrics"><span>기간 성과 <b class="${momentum !== null && momentum > 0 ? "up" : momentum !== null && momentum < 0 ? "down" : "flat"}">${pct(momentum)}</b></span><span>${activeHits}/${activeCount} 규칙 충족</span></div><p class="rule-read">${state.active.includes("move") ? `<i class="${moveHit ? "yes" : "no"}">변동폭 ${moveHit ? "충족" : "대기"}</i>` : ""}${state.active.includes("momentum") ? `<i class="${momentumHit ? "yes" : "no"}">모멘텀 ${momentumHit ? "충족" : "대기"}</i>` : ""}${state.active.includes("alignment") ? `<i class="${alignmentHit ? "yes" : "no"}">방향 ${alignmentHit ? "일치" : "불일치"}</i>` : ""}</p>`;
+        card.innerHTML = `<span class="ri-name">${quote.name}</span><strong class="ri-day ${daily !== null && daily > 0 ? "up" : daily !== null && daily < 0 ? "down" : "flat"}">${pct(daily)}</strong><span class="ri-mom">기간 <b class="${momentum !== null && momentum > 0 ? "up" : momentum !== null && momentum < 0 ? "down" : "flat"}">${pct(momentum)}</b></span><span class="ri-score">${activeHits}/${activeCount}</span><p class="rule-read">${state.active.includes("move") ? `<i class="${moveHit ? "yes" : "no"}">변동폭 ${moveHit ? "충족" : "대기"}</i>` : ""}${state.active.includes("momentum") ? `<i class="${momentumHit ? "yes" : "no"}">모멘텀 ${momentumHit ? "충족" : "대기"}</i>` : ""}${state.active.includes("alignment") ? `<i class="${alignmentHit ? "yes" : "no"}">방향 ${alignmentHit ? "일치" : "불일치"}</i>` : ""}</p>`;
         grid.append(card);
       });
       const empty = root.querySelector<HTMLElement>("[data-rules-empty]");
       if (empty) empty.hidden = tickers.length > 0;
       const count = root.querySelector<HTMLElement>("[data-rules-count]");
-      if (count) count.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg> ${tickers.length}개 중 ${hits}개 종목이 선택한 모든 규칙을 충족`;
+      if (count) count.innerHTML = `<b>${hits}</b> / ${tickers.length}종목이 켜 둔 규칙을 모두 충족`;
     };
     root.querySelectorAll<HTMLButtonElement>("[data-rule]").forEach((button) => button.addEventListener("click", () => {
       const rule = button.dataset.rule ?? "";
@@ -122,56 +118,70 @@ const payload = history.map((snap: any) => ({
 </script>
 
 <style>
-  .rules-library { margin: 22px 0 26px; }
-  .rules-card { padding: 20px 22px; }
-  .rules-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .rules-head h2 { margin: 0; font-size: 1.14rem; letter-spacing: -0.025em; }
-  .rules-head p { max-width: 62ch; margin: 6px 0 0; color: var(--sub); font-size: 0.88rem; line-height: 1.6; }
-  .rules-head p b { color: var(--text); }
-  .rules-local { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--sub); font-size: 0.8rem; font-weight: 600; }
-  .rules-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 10px; }
-  .rules-options button { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; min-height: 56px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--sub); background: var(--card); text-align: left; font: inherit; cursor: pointer; transition: border-color .15s, background-color .15s; }
-  .rules-options button svg { color: var(--sub); }
-  .rules-options button span { color: var(--text); font-size: 0.9rem; font-weight: 800; }
-  .rules-options button small { grid-column: 2; color: var(--sub); font-size: 0.78rem; }
-  .rules-options button:hover { border-color: var(--rule); background: var(--card-hover); }
-  .rules-options button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-  .rules-options button[aria-pressed="true"] svg { color: var(--accent); }
-  .rules-settings { display: grid; grid-template-columns: 1.1fr .8fr 1.1fr; align-items: end; gap: 12px; margin: 10px 0 12px; padding: 12px; border-radius: 8px; background: var(--bg-soft); }
-  .rules-settings label { display: grid; gap: 5px; color: var(--sub); font-size: 0.8rem; font-weight: 700; }
-  .rules-settings label span { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-  .rules-settings input { width: 100%; min-height: 28px; }
-  .rules-settings output { color: var(--text); font-size: 0.86rem; font-weight: 800; }
-  .rules-settings select { min-height: 40px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.88rem; }
-  .rules-settings p { display: flex; align-items: center; gap: 6px; margin: 0; padding: 9px 10px; border-radius: 6px; color: var(--text); background: var(--card); font-size: 0.84rem; line-height: 1.4; }
-  .rules-settings p :global(svg) { flex: none; color: var(--accent); }
-  .rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-  /* 규칙 카드는 스크립트가 만든다 → 스코프 밖 요소라 :global 로 연결 */
-  .rules-grid :global(.rule-item) { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
-  .rules-grid :global(.rule-item.satisfied) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .rules-grid :global(.rule-item header) { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .rules-grid :global(.rule-item header div) { display: grid; gap: 1px; min-width: 0; }
-  .rules-grid :global(.rule-item header span) { color: var(--text); font-size: 0.94rem; font-weight: 800; }
-  .rules-grid :global(.rule-item header small) { color: var(--sub); font-size: 0.76rem; }
-  .rules-grid :global(.rule-item header strong) { font-size: 0.96rem; font-weight: 800; white-space: nowrap; }
-  .rules-grid :global(.rule-metrics) { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin: 10px 0 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--sub); font-size: 0.8rem; }
-  .rules-grid :global(.rule-metrics span) { display: grid; gap: 1px; }
-  .rules-grid :global(.rule-metrics span:last-child) { color: var(--text); font-weight: 700; text-align: right; }
-  .rules-grid :global(.rule-metrics b) { font-size: 0.9rem; }
-  .rules-grid :global(.rule-read) { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
-  .rules-grid :global(.rule-read i) { padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; color: var(--sub); font-size: 0.78rem; font-style: normal; font-weight: 600; }
-  .rules-grid :global(.rule-read i.yes) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
+  .rules-card { margin-top: 16px; padding: var(--pad); }
+  .rules-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 16px; }
+  .rules-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rules-options button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    color: var(--sub);
+    background: var(--card);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color .15s, background-color .15s, border-color .15s;
+  }
+  .rules-options button:hover { color: var(--text); border-color: var(--rule); }
+  .rules-options button[aria-pressed="true"] { color: var(--ink-text); border-color: var(--ink); background: var(--ink); }
+  .rules-settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }
+  .rules-settings label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .rules-settings .range-row { display: grid; grid-template-columns: 160px 52px; align-items: center; gap: 12px; min-height: 40px; }
+  .rules-settings input { width: 100%; }
+  .rules-settings output { color: var(--text); font-size: 14px; font-weight: 600; text-align: right; }
+  .rules-settings select { min-height: 40px; padding: 0 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--text); background: var(--card); font: inherit; font-size: 14px; }
+  .rules-count { margin: 0 0 4px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--sub); font-size: 14px; }
+  .rules-count :global(b) { color: var(--text); font-weight: 600; }
+  .rules-grid { display: grid; }
+  /* 규칙 행은 스크립트가 만든다 → 스코프 밖 요소라 :global 로 연결 */
+  .rules-grid :global(.rule-item) {
+    display: grid;
+    grid-template-columns: minmax(100px, 1.2fr) 76px minmax(110px, 1fr) 48px minmax(200px, 2fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border-soft);
+    font-size: 14px;
+  }
+  .rules-grid :global(.rule-item:first-child) { border-top: 0; }
+  .rules-grid :global(.ri-name) { font-weight: 500; }
+  .rules-grid :global(.ri-day) { font-weight: 600; text-align: right; }
+  .rules-grid :global(.ri-mom) { color: var(--muted); font-size: 13px; }
+  .rules-grid :global(.ri-mom b) { margin-left: 4px; font-size: 14px; font-weight: 600; }
+  .rules-grid :global(.ri-score) { color: var(--sub); font-size: 13px; }
+  .rules-grid :global(.rule-item.satisfied .ri-score) { color: var(--accent); font-weight: 600; }
+  .rules-grid :global(.rule-read) { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; }
+  .rules-grid :global(.rule-read i) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-style: normal; }
+  .rules-grid :global(.rule-read i::before) { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rule); }
+  .rules-grid :global(.rule-read i.yes) { color: var(--text); }
+  .rules-grid :global(.rule-read i.yes::before) { background: var(--accent); }
   .rules-grid :global(.up) { color: var(--up); }
   .rules-grid :global(.down) { color: var(--down); }
   .rules-grid :global(.flat) { color: var(--sub); }
-  .rules-empty { margin: 0; padding: 14px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--sub); font-size: 0.86rem; text-align: center; }
-  .rules-card footer { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--sub); font-size: 0.8rem; line-height: 1.5; }
-  .rules-card footer :global(svg) { flex: none; margin-top: 2px; }
-  @media (max-width: 680px) {
-    .rules-card { padding: 16px; }
-    .rules-head { flex-direction: column; }
-    .rules-options { grid-template-columns: 1fr; }
-    .rules-settings { grid-template-columns: 1fr; }
-    .rules-grid { grid-template-columns: 1fr; }
+  .rules-empty { margin: 12px 0 0; padding: 16px; border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--sub); font-size: 14px; text-align: center; }
+  @media (max-width: 760px) {
+    .rules-grid :global(.rule-item) { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name day score" "mom mom mom" "read read read"; gap: 4px 12px; padding: 12px 0; }
+    .rules-grid :global(.ri-name) { grid-area: name; }
+    .rules-grid :global(.ri-day) { grid-area: day; }
+    .rules-grid :global(.ri-score) { grid-area: score; }
+    .rules-grid :global(.ri-mom) { grid-area: mom; }
+    .rules-grid :global(.rule-read) { grid-area: read; }
+    .rules-settings .range-row { grid-template-columns: 1fr 52px; }
+    .rules-settings label:first-child { flex: 1 1 200px; }
   }
 </style>

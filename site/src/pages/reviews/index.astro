@@ -1,51 +1,111 @@
 ---
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
-import { ArrowRight, Info } from "@lucide/astro";
 import { base } from "../../lib/base";
+import { summarizeReview } from "../../lib/review";
 
 const weekly = (await getCollection("weeklyReviews")).sort((left, right) => right.id.localeCompare(left.id));
 const monthly = (await getCollection("monthlyReviews")).sort((left, right) => right.id.localeCompare(left.id));
 const label = (id: string, type: "weekly" | "monthly") => type === "weekly" ? `${id.replace(/-w/i, "년 ")}주차` : `${id.replace("-", "년 ")}월`;
+const short = (d: string) => (d ? d.slice(5).replace("-", ".") : "");
+const pct = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`);
+const tone = (v: number | null) => (v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "");
+const sections = [
+  { key: "monthly" as const, title: "월간 회고", list: monthly },
+  { key: "weekly" as const, title: "주간 회고", list: weekly },
+].map((s) => ({ ...s, rows: s.list.map((r) => ({ id: r.id, ...summarizeReview((r as any).body) })) }));
 ---
 
 <Base title="시장 회고 — 아침 시장 브리핑">
-  <header class="hero review-hero">
-    <h1 class="hero-date">시장 기록, 기간별로 다시 보기</h1>
-    <p class="hero-sum">수집된 종가와 보존된 뉴스 이벤트를 바탕으로 생성한 <b>주간·월간 시장 회고</b>입니다. 모든 변화율은 기간 첫·마지막 수집 종가 비교입니다.</p>
-    <dl class="review-stats"><div><dt>주간 회고</dt><dd>{weekly.length}건</dd></div><div><dt>월간 회고</dt><dd>{monthly.length}건</dd></div><div><dt>예측·매매 신호</dt><dd>없음</dd></div></dl>
+  <header class="page-head">
+    <h1>시장 회고</h1>
+    <p>주간 {weekly.length}건 · 월간 {monthly.length}건. 기간 첫 수집 종가와 마지막 수집 종가를 비교해 자동으로 만든 기록입니다. 예측이나 매매 신호는 없습니다.</p>
   </header>
 
-  <section class="review-section">
-    <h2 class="eyebrow">주간 회고 <span class="line"></span></h2>
-    {weekly.length ? <div class="review-grid">{weekly.map((review, index) => <a class="review-link" href={`${base}reviews/weekly/${review.id}/`}><div><strong>{label(review.id, "weekly")}</strong><span>가격·이벤트 기록</span></div><ArrowRight size={18} aria-hidden="true" /></a>)}</div> : <p class="review-empty">아직 생성된 주간 회고가 없습니다.</p>}
-  </section>
+  {sections.map((s) => (
+    <section class="card rv" aria-labelledby={`rv-${s.key}`}>
+      <header class="panel-head">
+        <h2 id={`rv-${s.key}`}>{s.title}</h2>
+        <span class="panel-asof">{s.rows.length}건 · 기간 변화율</span>
+      </header>
+      {s.rows.length ? (
+        <div class="rv-table" role="table" aria-labelledby={`rv-${s.key}`}>
+          <div class="rv-row rv-th" role="row">
+            <span role="columnheader">기간</span>
+            <span role="columnheader">수집 범위</span>
+            <span role="columnheader" class="num">코스피</span>
+            <span role="columnheader" class="num">나스닥</span>
+            <span role="columnheader" class="rv-pick">가장 강한 종목</span>
+            <span role="columnheader" class="rv-pick">가장 약한 종목</span>
+          </div>
+          {s.rows.map((r) => (
+            <a class="rv-row" role="row" href={`${base}reviews/${s.key}/${r.id}/`}>
+              <span role="cell" class="rv-name">{label(r.id, s.key)}</span>
+              <span role="cell" class="rv-range">{r.start ? `${short(r.start)} – ${short(r.end)}` : "–"}{r.records != null && <small> · {r.records}회</small>}</span>
+              <span role="cell" class={`num ${tone(r.kospi)}`}><i class="m-lab">코스피 </i>{pct(r.kospi)}</span>
+              <span role="cell" class={`num ${tone(r.nasdaq)}`}><i class="m-lab">나스닥 </i>{pct(r.nasdaq)}</span>
+              <span role="cell" class="rv-pick"><i class="m-pick">가장 강한 </i>{r.top ? <>{`${r.top.name} `}<b class={tone(r.top.pct)}>{pct(r.top.pct)}</b></> : "–"}</span>
+              <span role="cell" class="rv-pick"><i class="m-pick">가장 약한 </i>{r.bottom ? <>{`${r.bottom.name} `}<b class={tone(r.bottom.pct)}>{pct(r.bottom.pct)}</b></> : "–"}</span>
+            </a>
+          ))}
+        </div>
+      ) : <p class="rv-empty">아직 생성된 {s.title}가 없습니다.</p>}
+    </section>
+  ))}
 
-  <section class="review-section">
-    <h2 class="eyebrow">월간 회고 <span class="line"></span></h2>
-    {monthly.length ? <div class="review-grid">{monthly.map((review, index) => <a class="review-link" href={`${base}reviews/monthly/${review.id}/`}><div><strong>{label(review.id, "monthly")}</strong><span>가격·이벤트 기록</span></div><ArrowRight size={18} aria-hidden="true" /></a>)}</div> : <p class="review-empty">아직 생성된 월간 회고가 없습니다.</p>}
-  </section>
-
-  <aside class="review-note"><Info size={16} aria-hidden="true" /><p>주간·월간 회고는 매일 자동 갱신되는 수집 데이터로 결정론적으로 생성됩니다. 이벤트 기록은 기능 도입 이후부터 누적되며, 뉴스 헤드라인은 가격 변화의 원인이나 중요도 순위를 뜻하지 않습니다.</p></aside>
+  <p class="rv-note">이벤트 기록은 기능 도입 이후부터 쌓이며, 뉴스 헤드라인은 가격 변화의 원인이나 중요도 순위를 뜻하지 않습니다.</p>
 </Base>
 
 <style>
-  .review-stats { display: flex; flex-wrap: wrap; gap: 0; margin: 16px 0 0; }
-  .review-stats div { padding: 0 18px; border-left: 1px solid var(--border); }
-  .review-stats div:first-child { padding-left: 0; border-left: 0; }
-  .review-stats dt { color: var(--sub); font-size: 0.8rem; }
-  .review-stats dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 800; }
-  .review-section { margin: 24px 0; }
-  .review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--border); }
-  .review-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 72px; padding: 14px 16px; background: var(--card); color: var(--text); text-decoration: none; transition: background-color .15s; }
-  .review-link:hover { background: var(--card-hover); }
-  .review-link:hover strong { color: var(--accent); }
-  .review-link strong { display: block; font-size: 1rem; font-weight: 800; }
-  .review-link span { display: block; margin-top: 2px; color: var(--sub); font-size: 0.84rem; }
-  .review-link > :global(svg) { flex: none; color: var(--sub); }
-  .review-empty { padding: 15px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--sub); font-size: 0.88rem; }
-  .review-note { display: flex; align-items: flex-start; gap: 8px; margin: 24px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--bg-soft); color: var(--sub); font-size: 0.86rem; line-height: 1.6; }
-  .review-note p { margin: 0; max-width: 80ch; }
-  .review-note :global(svg) { flex: none; margin-top: 3px; }
-  @media (max-width: 560px) { .review-grid { grid-template-columns: 1fr; } }
+  .page-head { margin: 32px 0 24px; }
+  .page-head h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.3; }
+  .page-head p { max-width: 72ch; margin: 6px 0 0; color: var(--sub); font-size: 15px; }
+  .rv { padding: var(--pad) var(--pad) 8px; margin-bottom: 16px; }
+  .rv-table { margin: 0 calc(var(--pad) * -1); }
+  .rv-row {
+    display: grid;
+    grid-template-columns: 150px 150px 88px 88px minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 var(--pad);
+    border-top: 1px solid var(--border-soft);
+    color: var(--text);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+  a.rv-row:hover { background: var(--card-hover); }
+  a.rv-row:hover .rv-name { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+  .rv-th { min-height: 36px; border-top: 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .rv-th + .rv-row { border-top: 0; }
+  .rv-name { font-size: 15px; font-weight: 600; }
+  .rv-range { color: var(--sub); }
+  .rv-range small { color: var(--muted); font-size: 12px; }
+  .num { text-align: right; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .rv-pick { min-width: 0; padding-left: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
+  .rv-pick b { font-weight: 600; }
+  .m-pick { display: none; font-style: normal; color: var(--muted); }
+  .m-lab { display: none; font-style: normal; color: var(--muted); }
+  .rv-empty { color: var(--sub); font-size: 14px; }
+  .rv-note { max-width: 80ch; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  @media (max-width: 900px) {
+    .rv-th { display: none; }
+    .rv-th + .rv-row { border-top: 0; }
+    .rv-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 16px; padding-top: 12px; padding-bottom: 12px; }
+    .rv-name { grid-column: 1; }
+    .rv-range { grid-column: 1; grid-row: 2; font-size: 13px; }
+    .rv-row > .num { grid-row: 1 / span 2; }
+    .m-lab { display: block; font-size: 12px; }
+    .m-pick { display: inline; }
+    .rv-pick { grid-column: 1 / -1; padding-left: 0; font-size: 13px; }
+    .rv-pick + .rv-pick { margin-top: -2px; }
+  }
+  @media (max-width: 640px) {
+    .page-head { margin: 24px 0 16px; }
+    .page-head h1 { font-size: 24px; }
+  }
 </style>

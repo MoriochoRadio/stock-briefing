@@ -1,6 +1,6 @@
 ---
 import historyData from "../data/history.json";
-import { BellRing, BookmarkCheck, Info, RotateCcw } from "@lucide/astro";
+import { RotateCcw } from "@lucide/astro";
 
 const history = historyData as any[];
 const latest = history.at(-1) ?? null;
@@ -21,62 +21,57 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
 
 {quotes.length > 0 && (
   <section class="workspace card" id="workspace" data-workspace aria-labelledby="workspace-title">
-    <header class="workspace-head">
-      <div>
-        <h2 id="workspace-title">나의 관찰 데스크</h2>
-        <p>관심 종목과 변동폭 기준을 직접 정하고, 수집된 과거 기록에서 기간 성과를 비교하세요. 설정은 <b>이 브라우저에만 저장</b>됩니다.</p>
-      </div>
-      <div class="workspace-status"><BookmarkCheck size={15} aria-hidden="true" /> <span data-ws-count>기본 3종목</span></div>
+    <header class="panel-head">
+      <h2 id="workspace-title">관찰 종목</h2>
+      <span class="panel-asof"><span data-ws-count>기본 3종목</span> · 기록 {latest.date.slice(5).replace("-", ".")}</span>
     </header>
 
-    <div class="workspace-control">
-      <div class="control-title"><h3>관찰 기준</h3><small>알림을 보내지 않으며, 화면에서만 관찰 신호를 표시합니다.</small></div>
-      <div class="control-grid">
-        <label class="select-field">기록 비교 기간
-          <select data-ws-period aria-label="기록 비교 기간">
-            <option value="5">최근 5개 기록</option>
-            <option value="10">최근 10개 기록</option>
-            <option value="20">최근 20개 기록</option>
-          </select>
-        </label>
-        <label class="range-field" for="ws-threshold">당일 변동폭 관찰 기준
-          <span><input id="ws-threshold" data-ws-threshold type="range" min="1" max="8" step="0.5" value="3" /><output data-ws-threshold-output>±3.0%</output></span>
-        </label>
-        <button type="button" class="reset-button" data-ws-reset><RotateCcw size={15} aria-hidden="true" /> 기본값 복원</button>
-      </div>
-    </div>
-
-    <div class="ticker-picker" role="group" aria-label="관찰 종목 선택">
+    <div class="ticker-picker" role="group" aria-label="관찰 종목 선택 (최대 8개)">
       {quotes.map((quote: any) => (
         <button type="button" class="ticker-option" data-ws-ticker={quote.ticker} aria-pressed={DEFAULT_TICKERS.includes(quote.ticker) ? "true" : "false"}>
-          <span>{quote.name}</span><small>{quote.ticker.replace(".KS", "")}</small>
+          {quote.name}
         </button>
       ))}
     </div>
 
-    <div class="workspace-summary">
-      <div><span>현재 기록</span><strong>{latest.date}</strong></div>
-      <p>기간 성과는 선택 기간 전후의 <b>수집 종가</b>를 비교합니다. 공휴일·주말의 중복 기록은 같은 가격으로 나타날 수 있습니다.</p>
+    <div class="control-grid">
+      <label class="select-field"><span>기간 성과 비교</span>
+        <select data-ws-period aria-label="기록 비교 기간">
+          <option value="5">최근 5개 기록</option>
+          <option value="10">최근 10개 기록</option>
+          <option value="20">최근 20개 기록</option>
+        </select>
+      </label>
+      <label class="range-field" for="ws-threshold"><span>당일 변동폭 기준</span>
+        <span class="range-row"><input id="ws-threshold" data-ws-threshold type="range" min="1" max="8" step="0.5" value="3" /><output data-ws-threshold-output>±3.0%</output></span>
+      </label>
+      <button type="button" class="btn-quiet reset-button" data-ws-reset><RotateCcw size={14} aria-hidden="true" /> 기본값</button>
     </div>
 
-    <div class="workspace-grid" data-ws-grid aria-live="polite">
-      {quotes.map((quote: any) => (
-        <article class="workspace-card" data-ws-card data-ticker={quote.ticker} data-change={quote.change_pct} hidden={!DEFAULT_TICKERS.includes(quote.ticker)}>
-          <div class="ws-card-head">
-            <div><span class="ws-name">{quote.name}</span><small>{quote.ticker}</small></div>
-            <strong class={quote.change_pct > 0 ? "up" : quote.change_pct < 0 ? "down" : "flat"}>{fmtPct(quote.change_pct)}</strong>
-          </div>
-          <p class="ws-close">{fmtNum(quote.close)}</p>
-          <div class="ws-metrics">
-            <span>기간 성과 <b data-ws-return>계산 중</b></span>
-            <span>기준일 <b data-ws-asof>{quote.date ?? latest.date}</b></span>
-          </div>
-          <p class="ws-alert" data-ws-alert><BellRing size={14} /> 규칙 계산 중</p>
-        </article>
-      ))}
+    <div class="ws-table" role="table" aria-label="관찰 종목 성과">
+      <div class="ws-row ws-headrow" role="row">
+        <span role="columnheader">종목</span>
+        <span role="columnheader" class="num">종가</span>
+        <span role="columnheader" class="num">당일</span>
+        <span role="columnheader" class="num">기간 성과</span>
+        <span role="columnheader">비교 시작</span>
+        <span role="columnheader">변동폭</span>
+      </div>
+      <div data-ws-grid aria-live="polite">
+        {quotes.map((quote: any) => (
+          <article class="ws-row workspace-card" role="row" data-ws-card data-ticker={quote.ticker} data-change={quote.change_pct} hidden={!DEFAULT_TICKERS.includes(quote.ticker)}>
+            <span class="ws-id" role="cell"><span class="ws-name">{quote.name}</span><small>{quote.ticker}</small></span>
+            <span class="num ws-close" role="cell">{fmtNum(quote.close)}</span>
+            <span role="cell" class={`num ws-day ${quote.change_pct > 0 ? "up" : quote.change_pct < 0 ? "down" : "flat"}`}>{fmtPct(quote.change_pct)}</span>
+            <span class="num" role="cell"><b data-ws-return>계산 중</b></span>
+            <span class="ws-asof" role="cell" data-ws-asof>{quote.date ?? latest.date}</span>
+            <span class="ws-alert" role="cell" data-ws-alert>계산 중</span>
+          </article>
+        ))}
+      </div>
     </div>
-    <p class="workspace-empty" data-ws-empty hidden>선택한 관찰 종목이 없습니다. 위의 종목 버튼을 눌러 데스크에 추가하세요.</p>
-    <footer class="workspace-foot"><Info size={14} aria-hidden="true" /> 수익률·변동폭 표시는 분석용 정보이며, 매수·매도 권유나 자동 알림이 아닙니다.</footer>
+    <p class="workspace-empty" data-ws-empty hidden>선택한 종목이 없습니다. 위에서 종목을 고르세요.</p>
+    <p class="panel-note">기간 성과는 고른 기간 앞뒤의 수집 종가를 비교합니다. 주말·공휴일 기록은 같은 가격으로 이어질 수 있습니다. 매매 권유나 자동 알림이 아닙니다.</p>
     <script type="application/json" id="workspace-history" set:html={JSON.stringify(seriesPayload)} />
   </section>
 )}
@@ -144,12 +139,12 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
         if (alert) {
           const hit = Number.isFinite(daily) && Math.abs(daily) >= state.threshold;
           const direction = daily > 0 ? "상승" : daily < 0 ? "하락" : "변동 없음";
-          alert.className = `ws-alert ${hit ? (daily > 0 ? "up" : "down") : "flat"}`;
-          alert.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>${hit ? `당일 ${direction} 폭 ${Math.abs(daily).toFixed(1)}% · 관찰 기준 충족` : `당일 변동폭 ${Number.isFinite(daily) ? Math.abs(daily).toFixed(1) : "–"}% · 기준 이내`}`;
+          alert.className = `ws-alert ${hit ? "hit " + (daily > 0 ? "up" : "down") : "flat"}`;
+          alert.textContent = hit ? `${direction} ${Math.abs(daily).toFixed(1)}% · 기준 넘음` : `${Number.isFinite(daily) ? Math.abs(daily).toFixed(1) : "–"}% · 기준 이내`;
         }
       });
       const count = root.querySelector<HTMLElement>("[data-ws-count]");
-      if (count) count.textContent = `${state.tickers.length}종목 관찰 중`;
+      if (count) count.textContent = `${state.tickers.length}종목`;
       const empty = root.querySelector<HTMLElement>("[data-ws-empty]");
       if (empty) empty.hidden = state.tickers.length > 0;
     };
@@ -173,65 +168,69 @@ const fmtPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${
 </script>
 
 <style>
-  .workspace { margin: 22px 0 26px; padding: 20px 22px; }
-  .workspace-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-  .workspace h2 { margin: 0; font-size: 1.2rem; letter-spacing: -0.03em; }
-  .workspace-head p { max-width: 65ch; margin: 6px 0 0; color: var(--sub); font-size: 0.88rem; line-height: 1.6; }
-  .workspace-head p b { color: var(--text); }
-  .workspace-status { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px; border-radius: 6px; color: var(--text); background: var(--bg-soft); font-size: 0.84rem; font-weight: 800; }
-  .workspace-status :global(svg) { color: var(--accent); }
-  .workspace-control { padding: 12px 14px; margin-bottom: 12px; border-radius: 8px; background: var(--bg-soft); }
-  .control-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-  .control-title h3 { margin: 0; font-size: 0.94rem; font-weight: 800; }
-  .control-title small { color: var(--sub); font-size: 0.8rem; }
-  .control-grid { display: grid; grid-template-columns: minmax(160px, .85fr) minmax(220px, 1.35fr) auto; align-items: end; gap: 14px; margin-top: 10px; }
-  .select-field, .range-field { display: grid; gap: 5px; color: var(--sub); font-size: 0.8rem; font-weight: 700; }
-  .select-field select { min-height: 40px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.88rem; }
-  .range-field span { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; min-height: 40px; }
-  .range-field input { width: 100%; }
-  .range-field output { min-width: 48px; color: var(--text); font-size: 0.9rem; font-weight: 800; text-align: right; }
-  .reset-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
-  .reset-button:hover { border-color: var(--rule); background: var(--card-hover); }
-  .ticker-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-  .ticker-option { display: inline-flex; align-items: baseline; gap: 6px; min-height: 38px; padding: 0 12px; align-items: center; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: border-color .15s, background-color .15s; }
-  .ticker-option small { color: var(--sub); font-size: 0.76rem; font-weight: 600; }
-  .ticker-option:hover { border-color: var(--rule); background: var(--card-hover); }
-  .ticker-option[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent); }
-  .ticker-option[aria-pressed="true"] small { color: inherit; opacity: .8; }
-  .workspace-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 14px 0 10px; color: var(--sub); }
-  .workspace-summary div { display: inline-flex; align-items: baseline; gap: 6px; }
-  .workspace-summary div span { font-size: 0.8rem; }
-  .workspace-summary div strong { color: var(--text); font-size: 0.9rem; }
-  .workspace-summary p { margin: 0; font-size: 0.82rem; line-height: 1.5; }
-  .workspace-summary p b { color: var(--text); }
-  .workspace-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-  .workspace-card { padding: 13px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
-  .workspace-card[hidden] { display: none; }
-  .ws-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .ws-card-head div { display: grid; gap: 1px; min-width: 0; }
-  .ws-name { font-size: 0.96rem; font-weight: 800; }
-  .ws-card-head small { color: var(--sub); font-size: 0.76rem; }
-  .ws-card-head strong { font-size: 0.92rem; font-weight: 800; white-space: nowrap; }
-  .up { color: var(--up) !important; } .down { color: var(--down) !important; } .flat { color: var(--sub) !important; }
-  .ws-close { margin: 6px 0 10px; color: var(--text); font-size: 1.36rem; font-weight: 800; letter-spacing: -0.02em; }
-  .ws-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; overflow: hidden; border-radius: 6px; background: var(--border); border: 1px solid var(--border); }
-  .ws-metrics span { display: grid; gap: 1px; padding: 6px 8px; background: var(--card); color: var(--sub); font-size: 0.76rem; }
-  .ws-metrics b { color: var(--text); font-size: 0.86rem; }
-  .ws-alert { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--sub); font-size: 0.8rem; font-weight: 600; line-height: 1.45; }
-  .ws-alert :global(svg) { flex: none; margin-top: 2px; }
-  .workspace-empty { margin: 10px 0 0; padding: 14px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--sub); font-size: 0.86rem; text-align: center; }
-  .workspace-foot { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; color: var(--sub); font-size: 0.8rem; line-height: 1.5; }
-  .workspace-foot :global(svg) { flex: none; margin-top: 2px; }
-  @media (max-width: 720px) {
-    .workspace { padding: 16px; }
-    .workspace-head { flex-direction: column; }
-    .control-grid { grid-template-columns: 1fr 1fr; }
-    .range-field, .reset-button { grid-column: span 2; }
-    .workspace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace { padding: var(--pad); }
+  .ticker-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+  .ticker-option {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    color: var(--sub);
+    background: var(--card);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color .15s, background-color .15s, border-color .15s;
   }
-  @media (max-width: 430px) {
-    .workspace-grid { grid-template-columns: 1fr; }
-    .control-grid { grid-template-columns: 1fr; }
-    .range-field, .reset-button { grid-column: auto; }
+  .ticker-option:hover { color: var(--text); border-color: var(--rule); }
+  .ticker-option[aria-pressed="true"] { color: var(--ink-text); border-color: var(--ink); background: var(--ink); }
+  .control-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; margin-bottom: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .select-field, .range-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .select-field select { min-height: 40px; min-width: 160px; padding: 0 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--text); background: var(--card); font: inherit; font-size: 14px; }
+  .range-field { flex: 1 1 240px; max-width: 360px; }
+  .range-row { display: grid; grid-template-columns: 1fr 56px; align-items: center; gap: 12px; min-height: 40px; }
+  .range-row input { width: 100%; }
+  .range-row output { color: var(--text); font-size: 14px; font-weight: 600; text-align: right; }
+  .reset-button { margin-left: auto; min-height: 40px; }
+
+  .ws-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 1.4fr) minmax(80px, 1fr) 76px 84px 92px minmax(140px, 1.3fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border-soft);
+    font-size: 14px;
+  }
+  .ws-headrow { min-height: 0; padding: 0 0 8px; border-top: 0; color: var(--muted); font-size: 12px; }
+  .ws-row[hidden] { display: none; }
+  .ws-row .num { text-align: right; }
+  .ws-id { display: grid; min-width: 0; }
+  .ws-name { font-size: 15px; font-weight: 500; }
+  .ws-id small { color: var(--muted); font-size: 12px; }
+  .ws-close { font-weight: 600; }
+  .ws-day { font-weight: 500; }
+  .ws-row b { font-weight: 600; }
+  .up { color: var(--up) !important; } .down { color: var(--down) !important; } .flat { color: var(--sub) !important; }
+  .ws-asof { color: var(--muted); font-size: 13px; }
+  .ws-alert { color: var(--muted); font-size: 13px; }
+  .ws-alert.hit { font-weight: 500; }
+  .workspace-empty { margin: 12px 0 0; padding: 16px; border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--sub); font-size: 14px; text-align: center; }
+  @media (max-width: 760px) {
+    .ws-headrow { display: none; }
+    .ws-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id close" "id day" "ret asof" "alert alert"; gap: 2px 12px; padding: 12px 0; }
+    .ws-row:first-child { border-top: 0; }
+    .ws-id { grid-area: id; }
+    .ws-close { grid-area: close; }
+    .ws-day { grid-area: day; }
+    .ws-row > :nth-child(4) { grid-area: ret; text-align: left; }
+    .ws-row > :nth-child(4)::before { content: "기간 성과 "; color: var(--muted); font-size: 12px; }
+    .ws-asof { grid-area: asof; text-align: right; }
+    .ws-alert { grid-area: alert; }
+    .reset-button { margin-left: 0; }
+    .range-field { max-width: none; }
   }
 </style>

@@ -1,29 +1,26 @@
 ---
 import Base from "../layouts/Base.astro";
 import { base } from "../lib/base";
-import { ArrowLeft } from "@lucide/astro";
 ---
 
 <Base title="페이지를 찾을 수 없습니다 — 아침 시장 브리핑">
-  <div class="nf card">
-    <p class="code">404</p>
+  <div class="nf">
     <h1>페이지를 찾을 수 없습니다</h1>
-    <p class="sub">주소가 바뀌었거나 아직 생성되지 않은 브리핑일 수 있습니다.</p>
+    <p class="sub">주소가 바뀌었거나 아직 만들어지지 않은 날짜의 브리핑일 수 있습니다. 브리핑은 평일에만 생성됩니다.</p>
     <div class="links">
-      <a class="btn" href={base}><ArrowLeft size={15} /> 최신 브리핑으로</a>
-      <a class="btn ghost" href={`${base}archive/`}>아카이브 보기</a>
+      <a class="btn" href={base}>오늘 화면</a>
+      <a class="btn ghost" href={`${base}archive/`}>아카이브</a>
     </div>
   </div>
 </Base>
 
 <style>
-  .nf { margin-top: 40px; padding: 40px 28px; text-align: center; }
-  .code { margin: 0; color: var(--sub); font-size: 3.2rem; font-weight: 800; letter-spacing: -0.02em; }
-  h1 { margin: 6px 0 8px; font-size: 1.3rem; }
-  .sub { margin: 0 0 22px; color: var(--sub); font-size: 0.94rem; }
-  .links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 700; font-size: 0.92rem; }
-  .btn.ghost { background: var(--card); color: var(--text); border-color: var(--border); }
-  .btn:hover { filter: brightness(1.05); }
-  .btn.ghost:hover { background: var(--card-hover); }
+  .nf { max-width: 560px; margin: 64px 0 40px; }
+  h1 { margin: 0 0 8px; font-size: 28px; font-weight: 600; }
+  .sub { margin: 0 0 24px; color: var(--sub); font-size: 15px; line-height: 1.6; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--radius-sm); background: var(--ink); color: var(--ink-text); text-decoration: none; font-weight: 600; font-size: 15px; transition: opacity .15s ease; }
+  .btn:hover { opacity: 0.88; }
+  .btn.ghost { background: var(--card); color: var(--text); }
+  .btn.ghost:hover { opacity: 1; background: var(--card-hover); }
 </style>
