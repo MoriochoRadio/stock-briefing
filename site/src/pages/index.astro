@@ -21,7 +21,7 @@ import NarrativeDelta from "../components/NarrativeDelta.astro";
 import EventTimeline from "../components/EventTimeline.astro";
 import NewsDelta from "../components/NewsDelta.astro";
 import BriefingArticle from "../components/BriefingArticle.astro";
-import { ChevronRight } from "@lucide/astro";
+import { ArrowRight, ChevronRight } from "@lucide/astro";
 import { base } from "../lib/base";
 
 const all = (await getCollection("briefings")).sort((a, b) => b.id.localeCompare(a.id));
@@ -58,13 +58,13 @@ if (latest) ({ Content } = await render(latest));
     <EcosystemPulse />
     <UsSemiReport />
 
-    <div class="eyebrow"><span class="tag">QUOTES</span> 주요 시세 <span class="line"></span></div>
+    <h2 class="eyebrow">주요 시세 <span class="line"></span></h2>
     <QuoteCards />
 
-    <div class="eyebrow"><span class="tag">TREND</span> 지수 추이 <span class="line"></span></div>
+    <h2 class="eyebrow">지수 추이 <span class="line"></span></h2>
     <MarketChart />
 
-    <div class="eyebrow" id="news"><span class="tag">NEWS</span> 주요 헤드라인 <span class="line"></span></div>
+    <h2 class="eyebrow" id="news">주요 헤드라인 <span class="line"></span></h2>
     <NewsHeadlines />
     <NewsDelta />
     <EventTimeline />
@@ -72,7 +72,7 @@ if (latest) ({ Content } = await render(latest));
   </div>
 
   <div id="briefing">
-    <div class="eyebrow"><span class="tag">BRIEFING</span> 오늘의 브리핑 <span class="line"></span></div>
+    <h2 class="eyebrow">오늘의 브리핑 <span class="line"></span></h2>
   {latest ? (
     <BriefingArticle>
       <Content />
@@ -88,57 +88,53 @@ if (latest) ({ Content } = await render(latest));
   <div data-density-section="optional">
   {recent.length > 0 && (
     <section class="recent">
-      <div class="eyebrow"><span class="tag">ARCHIVE</span> 지난 브리핑 <span class="line"></span></div>
+      <h2 class="eyebrow">지난 브리핑 <span class="line"></span></h2>
       <div class="list">
         {recent.map((b, i) => (
-          <a class="card card-lift item" data-reveal data-glow style={`--i:${i}`} href={`${base}briefings/${b.id}/`}>
+          <a class="item" href={`${base}briefings/${b.id}/`}>
             <strong>{b.id}</strong>
             <ChevronRight size={16} class="go" />
           </a>
         ))}
       </div>
-      <a class="more" href={`${base}archive/`}>전체 아카이브 보기 →</a>
+      <a class="more" href={`${base}archive/`}>전체 아카이브 보기 <ArrowRight size={16} aria-hidden="true" /></a>
     </section>
   )}
   </div>
 </Base>
 
 <style>
-  .recent h2 {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.95rem;
-    margin: 32px 0 12px;
-    color: var(--sub);
-  }
-  .list { display: grid; gap: 8px; }
+  .list { display: grid; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow: hidden; }
   .item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 13px 18px;
+    min-height: 48px;
+    padding: 0 18px;
+    border-top: 1px solid var(--border);
     text-decoration: none;
     color: var(--text);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
+    transition: background-color 0.15s;
   }
-  .item :global(.go) { color: var(--accent); transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+  .item:first-child { border-top: 0; }
+  .item:hover { background: var(--card-hover); }
+  .item :global(.go) { color: var(--sub); transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
   @media (hover: hover) and (pointer: fine) {
-    .item:hover :global(.go) { transform: translateX(3px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .item :global(.go) { transition: none; }
+    .item:hover :global(.go) { transform: translateX(3px); color: var(--accent); }
   }
   .more {
-    display: inline-block;
-    margin-top: 14px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 6px;
+    gap: 6px;
     color: var(--accent);
-    text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-size: 0.92rem;
+    font-weight: 700;
   }
-  .more:hover { text-decoration: underline; }
   .empty { padding: 26px 22px; }
   .empty p { margin: 0 0 4px; }
-  .empty-sub { color: var(--sub); font-size: 0.88rem; }
+  .empty-sub { color: var(--sub); font-size: 0.9rem; }
 </style>

@@ -48,9 +48,9 @@ const show = groups.length > 0 || fng;
 ---
 
 {show && (
-  <section class="mood card" data-reveal data-glow aria-label="오늘의 시장 분위기">
+  <section class="mood card" aria-labelledby="mood-title">
     <div class="mood-head">
-      <Activity size={16} /> 오늘의 시장 분위기
+      <Activity size={16} aria-hidden="true" /> <h2 id="mood-title" class="mood-title">오늘의 시장 분위기</h2>
       {sentiment.asOf && <span class="asof">{sentiment.asOf} 기준{staleNote && <> · {staleNote}</>}</span>}
     </div>
 

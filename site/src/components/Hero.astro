@@ -4,13 +4,15 @@ import history from "../data/history.json";
 import intraday from "../data/intraday.json";
 import quality from "../data/quality.json";
 
-// 시점 반응형 "지평선 히어로": 한국장 흐름을 하루 동안 따라간다.
-//  - 시점(개장 전/오전장/오후장/장 마감/마감 후)에 따라 하늘·해 색과 라벨이 바뀜
-//  - 떠오른 해의 높이 = 시점(장중일수록 높음), 빛 색 = 시간대 온도
-//  - 지평선 위 별 = 밤사이 미국장 + 한국 지수 등락
+// 시점 반응형 "오늘의 시장 예보" 머리.
+//  - 하루 네 번의 점검(07:00 밤사이 미국장 · 09:10 개장 · 12:30 장중 · 15:40 마감)을
+//    동네예보의 시간별 칸처럼 실제 시간 길이에 비례한 띠로 놓는다.
+//  - 관측된 칸엔 수치와 관측 시각, 아직이면 '예정', 지나갔는데 없으면 '기록 없음'.
+//  - data-phase 는 빌드 시점 값이며, 브라우저에서 현재 KST로 다시 보정한다.
 const { date } = Astro.props as { date?: string };
-// 빌드 시점에 아는 가장 최신 날짜(브리핑·인트라데이·센티먼트 중 최신) — 클라이언트에서 실제 현재 KST 날짜로 재보정됨
-const asOf = [date, (intraday as any)?.date, sentiment.asOf].filter(Boolean).sort().pop() ?? "";
+const id = intraday as any;
+// 빌드 시점에 아는 가장 최신 날짜(브리핑·인트라데이·센티먼트 중 최신)
+const asOf = [date, id?.date, sentiment.asOf].filter(Boolean).sort().pop() ?? "";
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 let dateText = asOf;
@@ -44,8 +46,8 @@ const PHASE_META: Record<string, { label: string; sunLabel: string }> = {
 };
 const phase = phaseOf(nowKst.getUTCDay(), nowKst.getUTCHours());
 
-// ── 한국장 인트라데이 최신 스냅샷 → 히어로 상태 한 줄 ──
-const snaps: any[] = (intraday as any)?.snapshots ?? [];
+// ── 한국장 인트라데이 스냅샷 ──
+const snaps: any[] = id?.snapshots ?? [];
 const latestSnap = snaps.length ? snaps[snaps.length - 1] : null;
 
 // 분석 엔진 라벨 — 가장 최근 실행(모닝 브리핑 quality.llm vs 한국장 최신 스냅샷)이 실제로 쓴 모델.
@@ -53,26 +55,26 @@ const latestSnap = snaps.length ? snaps[snaps.length - 1] : null;
 const llm = (quality as any)?.llm ?? null;
 const runs = [
   llm?.engine ? { at: Date.parse(llm.generatedAt ?? (quality as any).generatedAt), engine: llm.engine } : null,
-  latestSnap?.engine && (intraday as any)?.date
-    ? { at: Date.parse(`${(intraday as any).date}T${latestSnap.time}:00+09:00`), engine: latestSnap.engine }
+  latestSnap?.engine && id?.date
+    ? { at: Date.parse(`${id.date}T${latestSnap.time}:00+09:00`), engine: latestSnap.engine }
     : null,
 ].filter((r): r is { at: number; engine: string } => Boolean(r) && Number.isFinite(r!.at));
 const engineRaw = runs.sort((a, b) => a.at - b.at).pop()?.engine;
 function engineLabel(raw?: string) {
   if (!raw || raw === "없음") return null;
-  const id = (raw.match(/\(([^)]+)\)/)?.[1] ?? raw).trim();
+  const mid = (raw.match(/\(([^)]+)\)/)?.[1] ?? raw).trim();
   const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
-  const claude = id.match(/^claude-([a-z]+)-(\d+)-(\d+)/i);
+  const claude = mid.match(/^claude-([a-z]+)-(\d+)-(\d+)/i);
   if (claude) return `Claude ${cap(claude[1])} ${claude[2]}.${claude[3]}`;
-  if (/^gemini-/i.test(id)) return id.split("-").map((w) => (/^\d/.test(w) ? w : cap(w))).join(" ").replace(/ Lite\b/, "-Lite");
+  if (/^gemini-/i.test(mid)) return mid.split("-").map((w) => (/^\d/.test(w) ? w : cap(w))).join(" ").replace(/ Lite\b/, "-Lite");
   return raw;
 }
 const ENGINE = engineLabel(engineRaw);
 const engineText = ENGINE ? `AI 분석 · ${ENGINE}` : engineRaw === "없음" ? "AI 미사용 · 데이터 요약" : null;
-const idMarket = (intraday as any)?.market ?? null;
-const krStocks: any[] = latestSnap?.stocks ?? [];
+
 const fmtPct = (p: number) => (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p).toFixed(2) + "%";
 const toneOf = (p: number) => (p > 0 ? "up" : p < 0 ? "down" : "flat");
+const shortDate = (d?: string) => (d ? d.slice(5).replace("-", ".") : "");
 
 // ── 시장 무드(섹터 폭) ──
 const all = [...(sentiment.us ?? []), ...(sentiment.kr ?? [])].filter((q) => Number.isFinite(q.change_pct));
@@ -85,83 +87,114 @@ if ((upRatio >= 0.6 && avg > 0) || avg >= 0.4) { mood = "강세 우위"; moodTon
 else if ((upRatio <= 0.4 && avg < 0) || avg <= -0.4) { mood = "약세 우위"; moodTone = "down"; }
 const fng = sentiment.fng ?? null;
 
-// 해 높이: 시점(기본) + 무드(가감). 장중일수록 높이 뜬다.
-const PHASE_SUN: Record<string, number> = { dawn: 7, morning: 26, midday: 40, close: 13, night: 4, closed: 10 };
-const sunBase = PHASE_SUN[phase] ?? 12;
-
-// 지평선 위로 솟는 주요 지수 — 밤사이 미국장 + 한국
+// ── 07:00 칸: 밤사이 미국 지수 (history 최신) ──
 const latest = history.length ? history[history.length - 1] : null;
-const wantIdx = [
+const usIdx = [
   { t: "^DJI", short: "다우" },
-  { t: "^GSPC", short: "S&P" },
+  { t: "^GSPC", short: "S&P 500" },
   { t: "^IXIC", short: "나스닥" },
-  { t: "^KS11", short: "코스피" },
-];
-const idx = wantIdx
+]
   .map(({ t, short }) => {
-    const q = latest?.quotes?.find((x) => x.ticker === t);
+    const q = latest?.quotes?.find((x: any) => x.ticker === t) as any;
     if (!q || !Number.isFinite(q.change_pct)) return null;
-    const tone = q.change_pct > 0 ? "up" : q.change_pct < 0 ? "down" : "flat";
-    const h = Math.max(22, Math.min(74, 48 + (q.change_pct / 2.5) * 26));
-    return { short, change: q.change_pct, tone, h: Math.round(h) };
+    return { name: short, change: q.change_pct as number, date: (q.date ?? latest?.date) as string };
   })
-  .filter(Boolean);
+  .filter(Boolean) as { name: string; change: number; date: string }[];
+const usDates = [...new Set(usIdx.map((x) => x.date).filter(Boolean))].sort();
+const usDate = usDates.at(-1);
+
+// ── 네 칸 정의: 시각(분)·길이는 실제 시간 비례 ──
+type Row = { name: string; change: number };
+type Slot = {
+  key: string; time: string; title: string; start: number; end: number;
+  rows: Row[]; stamp: string | null; delayed: boolean; captured: boolean;
+};
+const snapOf = (p: string) => snaps.filter((s) => s.phase === p).at(-1) ?? null;
+const krRows = (s: any): Row[] =>
+  (s?.stocks ?? [])
+    .filter((x: any) => Number.isFinite(x?.change_pct))
+    .map((x: any) => ({ name: x.name, change: x.change_pct }));
+const slots: Slot[] = [
+  {
+    key: "us", time: "07:00", title: "밤사이 미국장", start: 360, end: 550,
+    rows: usIdx.map(({ name, change }) => ({ name, change })),
+    stamp: usDate ? `${shortDate(usDate)} 종가${usDates.length > 1 ? " · 일부 " + usDates.slice(0, -1).map(shortDate).join("·") : ""}` : null,
+    delayed: usDates.length > 1,
+    captured: usIdx.length > 0,
+  },
+  ...[
+    { key: "open", time: "09:10", title: "개장", start: 550, end: 750 },
+    { key: "mid", time: "12:30", title: "장중", start: 750, end: 940 },
+    { key: "close", time: "15:40", title: "마감", start: 940, end: 1080 },
+  ].map((d) => {
+    const s = snapOf(d.key);
+    const rows = krRows(s);
+    if (s && s === latestSnap && id?.market?.kospi && Number.isFinite(id.market.kospi.change_pct)) {
+      rows.push({ name: "코스피", change: id.market.kospi.change_pct });
+    }
+    return { ...d, rows, stamp: s ? `관측 ${s.time}` : null, delayed: Boolean(s?.delayed), captured: Boolean(s) };
+  }),
+];
+const SPAN_START = 360, SPAN_END = 1080; // 06:00 ~ 18:00
+const PHASE_SLOT: Record<string, string> = { dawn: "us", morning: "open", midday: "mid", close: "close", night: "close" };
+const dataDate = id?.date ?? asOf;
+const hasAny = slots.some((s) => s.captured);
 ---
 
-<header class={`hero-sky ${moodTone}`} data-phase={phase} style={`--sun:${sunBase}`}>
-  <div class="stage" aria-hidden="true">
-    <span class="sun"></span>
-    {idx.length > 0 && (
-      <div class="constellation" data-reveal>
-        {idx.map((ix, i) => (
-          <span class={`star ${ix.tone}`} style={`--x:${idx.length === 1 ? 50 : 16 + i * (68 / (idx.length - 1))}%; --h:${ix.h}%; --d:${i * 120}ms`}>
-            <i class="dot"></i>
-            <b class="lab">{ix.short}</b>
-            <b class="chg">{fmtPct(ix.change)}</b>
-          </span>
-        ))}
-      </div>
-    )}
-    <span class="horizon-line"></span>
+<header class="forecast" data-phase={phase} data-date={dataDate} aria-labelledby="forecast-title">
+  <div class="fc-top">
+    <div class="fc-title-wrap">
+      <h1 class="fc-title" id="forecast-title"><span data-date-text>{dateText}</span> <span class="fc-wd" data-date-wd>{weekday && `${weekday}요일`}</span></h1>
+      <p class="fc-sub">
+        <span class="phase-chip" data-phase-label>{PHASE_META[phase].label}</span>
+        <span data-phase-when>{PHASE_META[phase].sunLabel}</span>
+      </p>
+    </div>
+    <dl class="fc-meta">
+      {id?.updated_kst && <div><dt>마지막 갱신</dt><dd>{id.updated_kst.slice(5).replace("-", ".")} KST</dd></div>}
+      {engineText && <div><dt>분석</dt><dd>{engineText.replace(/^AI 분석 · /, "")}</dd></div>}
+    </dl>
   </div>
 
-  {idx.length > 0 && (
-    <ul class="sr-only" aria-label="밤사이 주요 지수 등락">
-      {idx.map((ix) => (<li>{ix.short} {fmtPct(ix.change)}</li>))}
-    </ul>
+  {hasAny && (
+    <div class="fc-strip-wrap">
+      <ol class="fc-strip" aria-label={`${dateText} 시간별 점검`} style={`--cols:${slots.map((s) => `${s.end - s.start}fr`).join(" ")}`}>
+        {slots.map((s) => (
+          <li class:list={["fc-cell", s.key, { captured: s.captured, now: PHASE_SLOT[phase] === s.key }]} data-slot={s.key} data-slot-start={s.start} data-slot-end={s.end}>
+            <p class="fc-when"><time>{s.time}</time> <b>{s.title}</b><span class="fc-now-tag">지금</span></p>
+            {s.captured ? (
+              <ul class="fc-rows">
+                {s.rows.map((r) => (
+                  <li><span>{r.name}</span><b class={toneOf(r.change)}>{fmtPct(r.change)}</b></li>
+                ))}
+              </ul>
+            ) : (
+              <p class="fc-empty" data-slot-empty>예정</p>
+            )}
+            {s.stamp && <p class:list={["fc-stamp", { warn: s.delayed }]}>{s.stamp}{s.delayed && s.key !== "us" && " · 지연"}</p>}
+          </li>
+        ))}
+      </ol>
+      <div class="fc-ruler" aria-hidden="true">
+        {[6, 9, 12, 15, 18].map((h) => (
+          <span style={`--x:${((h * 60 - SPAN_START) / (SPAN_END - SPAN_START)) * 100}%`}>{String(h).padStart(2, "0")}시</span>
+        ))}
+        <i class="fc-nowline" data-nowline hidden></i>
+      </div>
+    </div>
   )}
 
-  <div class="copy">
-    <p class="hero-eyebrow">
-      <span class="phase-chip" data-phase-label>{PHASE_META[phase].label}</span>
-      <span class="phase-when" data-phase-when>{PHASE_META[phase].sunLabel}</span>
-      {engineText && <span class="hero-engine">{engineText}</span>}
+  {all.length > 0 && (
+    <p class="fc-summary">
+      섹터 흐름은 <b class={moodTone}>{mood}</b>
+      {fng && <>, 미국 투자심리는 <b class={fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}>{fng.label} {fng.score}</b></>}
+      {sentiment.asOf && <span class="fc-summary-as"> · {shortDate(sentiment.asOf)} 수집</span>}
     </p>
-    <h1 class="hero-date"><span data-date-text>{dateText}</span> <span class="hero-wd" data-date-wd>{weekday && `${weekday}요일`}</span></h1>
-
-    {krStocks.length > 0 ? (
-      <div class="hero-kr">
-        <p class="hero-kr-line">
-          {krStocks.map((s) => (
-            <span class="kr-tick"><b>{s.name}</b> <i class={toneOf(s.change_pct)}>{fmtPct(s.change_pct)}</i></span>
-          ))}
-          {idMarket?.kospi && <span class="kr-tick"><b>코스피</b> <i class={toneOf(idMarket.kospi.change_pct)}>{fmtPct(idMarket.kospi.change_pct)}</i></span>}
-        </p>
-        {latestSnap && <p class="hero-kr-as">{latestSnap.label} {latestSnap.time} 기준 · 지연 시세</p>}
-      </div>
-    ) : (
-      all.length > 0 && (
-        <p class="hero-sum">
-          간밤 흐름을 반영해 오늘 시장은 <b class={moodTone}>{mood}</b>로 동틉니다.
-          {fng && <> 미국 투자심리는 <b>{fng.label} {fng.score}</b> 수준입니다.</>}
-        </p>
-      )
-    )}
-  </div>
+  )}
 </header>
 
 <script is:inline>
-  // 브라우저에서 현재 KST 기준으로 날짜·시점을 재보정 (빌드 사이에도 정확)
+  // 브라우저에서 현재 KST 기준으로 시점(data-phase)·'지금' 칸·빈 칸 상태를 재보정 (빌드 사이에도 정확)
   (function () {
     var META = {
       dawn: ["개장 전", "밤사이 미국장 · 개장 대기"],
@@ -171,10 +204,12 @@ const idx = wantIdx
       night: ["장 마감 후", "마감 정리 · 밤사이 미국장 대기"],
       closed: ["휴장", "주말 · 휴장"],
     };
-    var SUN = { dawn: 7, morning: 26, midday: 40, close: 13, night: 4, closed: 10 };
+    var SLOT = { dawn: "us", morning: "open", midday: "mid", close: "close", night: "close" };
     var kst = new Date(Date.now() + 9 * 3600 * 1000);
     var day = kst.getUTCDay(), h = kst.getUTCHours();
-    var hero = document.querySelector(".hero-sky");
+    var mins = h * 60 + kst.getUTCMinutes();
+    var today = kst.toISOString().slice(0, 10);
+    var hero = document.querySelector(".forecast");
     if (!hero) return;
 
     // 날짜는 실제 데이터 기준일을 그대로 유지한다. 접속 시점의 '오늘'으로 바꾸면
@@ -182,142 +217,174 @@ const idx = wantIdx
 
     var p = (day === 0 || day === 6) ? "closed"
       : h < 9 ? "dawn" : h < 12 ? "morning" : h < 15 ? "midday" : h < 18 ? "close" : "night";
-    if (hero.getAttribute("data-phase") === p) return;
     hero.setAttribute("data-phase", p);
-    hero.style.setProperty("--sun", String(SUN[p]));
     var lab = hero.querySelector("[data-phase-label]");
     var whenEl = hero.querySelector("[data-phase-when]");
     if (lab) lab.textContent = META[p][0];
     if (whenEl) whenEl.textContent = META[p][1];
+
+    var isToday = hero.getAttribute("data-date") === today;
+    hero.querySelectorAll("[data-slot]").forEach(function (cell) {
+      var on = isToday && SLOT[p] === cell.getAttribute("data-slot");
+      cell.classList.toggle("now", on);
+      var empty = cell.querySelector("[data-slot-empty]");
+      if (empty) {
+        var start = Number(cell.getAttribute("data-slot-start")) || 0;
+        // 오늘 데이터인데 아직 그 시각 전이면 '예정', 지났거나 지난 날짜면 '기록 없음'
+        var pending = isToday && mins < start + 60;
+        empty.textContent = pending ? "예정" : "기록 없음";
+        cell.classList.toggle("missed", !pending);
+      }
+    });
+    var line = hero.querySelector("[data-nowline]");
+    if (line && isToday && mins >= 360 && mins <= 1080) {
+      line.style.left = ((mins - 360) / 720) * 100 + "%";
+      line.hidden = false;
+    }
   })();
 </script>
 
 <style>
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  .forecast {
+    margin: 18px 0 8px;
+    padding: 0 0 18px;
+    border-bottom: 1px solid var(--rule);
   }
-  .hero-sky {
-    position: relative;
-    margin: 8px 0 10px;
-    border-radius: var(--radius);
-    overflow: hidden;
-    border: 1px solid var(--border);
-    /* 시점별 해/하늘 색은 아래 [data-phase] 규칙에서 --sun-c1/2/3, --sky 로 주입 */
-    --sun-c1: var(--first-light);
-    --sun-c2: var(--horizon);
-    --sun-c3: var(--horizon-2);
-    --sky: color-mix(in srgb, var(--horizon) 22%, transparent);
-    background:
-      radial-gradient(120% 80% at 50% 116%, var(--sky), transparent 62%),
-      linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, #000) 0%, var(--bg-soft) 100%);
-    box-shadow: inset 0 1px 0 0 var(--hairline);
-    transition: background 0.8s ease;
+  .fc-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+    flex-wrap: wrap;
+    padding: 8px 0 18px;
   }
-  /* ── 시점별 팔레트 ───────────────────────────── */
-  .hero-sky[data-phase="dawn"]   { --sun-c1:#ffe6bf; --sun-c2:#f4b266; --sun-c3:#ff8e63; --sky:color-mix(in srgb,#f4b266 22%,transparent); }
-  .hero-sky[data-phase="morning"]{ --sun-c1:#fff1c4; --sun-c2:#ffd24d; --sun-c3:#ffb04d; --sky:color-mix(in srgb,#ffd24d 22%,transparent); }
-  .hero-sky[data-phase="midday"] { --sun-c1:#fffbe8; --sun-c2:#ffe27a; --sun-c3:#ffcf5e; --sky:color-mix(in srgb,#7db0ff 16%,transparent); }
-  .hero-sky[data-phase="close"]  { --sun-c1:#ffd9b0; --sun-c2:#ff8e5a; --sun-c3:#e0556b; --sky:color-mix(in srgb,#ff7a5a 24%,transparent); }
-  .hero-sky[data-phase="night"]  { --sun-c1:#d4ddff; --sun-c2:#7286c9; --sun-c3:#46508c; --sky:color-mix(in srgb,#46508c 26%,transparent); }
-  .hero-sky[data-phase="closed"] { --sun-c1:#d8dde8; --sun-c2:#9aa6bf; --sun-c3:#6b768f; --sky:color-mix(in srgb,#6b768f 16%,transparent); }
-
-  .stage { position: relative; height: clamp(150px, 30vw, 230px); overflow: hidden; }
-  .sun {
-    position: absolute;
-    left: 50%;
-    bottom: calc(var(--sun, 12) * 1%);
-    width: clamp(72px, 14vw, 116px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    transform: translateX(-50%);
-    background: radial-gradient(circle at 50% 42%, var(--sun-c1) 0%, var(--sun-c2) 46%, var(--sun-c3) 100%);
-    box-shadow:
-      0 0 60px 14px color-mix(in srgb, var(--sun-c2) 55%, transparent),
-      0 0 150px 56px color-mix(in srgb, var(--sun-c3) 28%, transparent);
-    animation: sun-rise 1.4s cubic-bezier(0.22, 0.7, 0.25, 1) both;
-    transition: bottom 0.9s cubic-bezier(0.22, 0.7, 0.25, 1), background 0.8s ease;
+  .fc-title {
+    margin: 0;
+    font-size: clamp(1.7rem, 4.2vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
   }
-  @keyframes sun-rise {
-    from { bottom: -32%; opacity: 0; }
-    to   { bottom: calc(var(--sun, 12) * 1%); opacity: 1; }
-  }
-
-  .constellation { position: absolute; inset: 0; }
-  .star {
-    position: absolute; left: var(--x); bottom: 0; height: var(--h);
-    display: flex; flex-direction: column-reverse; align-items: center; gap: 4px;
-    transform: translateX(-50%);
-  }
-  .star .dot { position: absolute; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px 2px currentColor; }
-  .star::before {
-    content: ""; position: absolute; left: 50%; bottom: 0; top: 0; width: 1.5px;
-    transform: translateX(-50%); background: linear-gradient(180deg, currentColor, transparent); opacity: 0.5;
-  }
-  .star .lab { position: absolute; top: -26px; font-family: var(--font-num); font-size: 0.62rem; font-weight: 600; letter-spacing: 0.02em; color: var(--sub); white-space: nowrap; }
-  .star .chg { position: absolute; top: -42px; font-family: var(--font-num); font-size: 0.68rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .star.up { color: var(--up); }
-  .star.down { color: var(--down); }
-  .star.flat { color: var(--sub); }
-  .star .lab { color: var(--sub); }
-
-  html.js [data-reveal] .star { opacity: 0; transform: translateX(-50%) translateY(10px); }
-  html.js [data-reveal].is-visible .star {
-    opacity: 1; transform: translateX(-50%) translateY(0);
-    transition: opacity 0.5s ease var(--d, 0ms), transform 0.5s cubic-bezier(0.2,0.7,0.3,1) var(--d, 0ms);
-  }
-
-  .horizon-line {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sun-c2) 75%, transparent) 30%, var(--sun-c1) 50%, color-mix(in srgb, var(--sun-c2) 75%, transparent) 70%, transparent);
-    box-shadow: 0 0 24px 4px color-mix(in srgb, var(--sun-c2) 45%, transparent);
-    transition: background 0.8s ease;
-  }
-
-  /* ── 카피 ────────────────────────────────── */
-  .copy { padding: 20px 24px 22px; }
-  .hero-eyebrow {
-    margin: 0 0 11px; display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
-    font-family: var(--font-num); font-size: 0.7rem; font-weight: 600;
+  .fc-wd { color: var(--sub); font-weight: 600; }
+  .fc-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    color: var(--sub);
+    font-size: 0.9rem;
+    font-weight: 600;
   }
   .phase-chip {
-    text-transform: none; letter-spacing: 0.02em; font-size: 0.7rem; font-weight: 700; color: #fff;
-    padding: 3px 11px; border-radius: 999px;
-    background: linear-gradient(135deg, var(--sun-c2), var(--sun-c3));
-    box-shadow: 0 3px 12px -3px color-mix(in srgb, var(--sun-c3) 60%, transparent);
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--band);
+    color: var(--band-text);
+    font-size: 0.82rem;
+    font-weight: 700;
   }
-  .phase-when { letter-spacing: 0.02em; text-transform: none; color: var(--sub); font-weight: 600; }
-  .hero-engine {
-    margin-left: auto; letter-spacing: 0.04em; text-transform: none; font-size: 0.64rem; font-weight: 600;
-    color: var(--sub); padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  :root:not([data-theme="light"]) .phase-chip { background: var(--card-hover); border: 1px solid var(--rule); }
+  .fc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin: 0;
   }
-  .hero-date {
-    margin: 0; font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1;
-    background: linear-gradient(110deg, var(--text) 30%, var(--sun-c2));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  .fc-meta div { display: grid; gap: 1px; }
+  .fc-meta dt { color: var(--sub); font-size: 0.76rem; font-weight: 600; }
+  .fc-meta dd { margin: 0; font-size: 0.9rem; font-weight: 700; }
+
+  /* ── 시간별 예보 띠 ─────────────────────────── */
+  .fc-strip-wrap { position: relative; }
+  .fc-strip {
+    display: grid;
+    grid-template-columns: var(--cols);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    overflow: hidden;
   }
-  .hero-date .hero-wd { color: var(--sub); -webkit-text-fill-color: var(--sub); font-weight: 600; }
+  .fc-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 14px 16px 12px;
+    border-left: 1px solid var(--border);
+  }
+  .fc-cell:first-child { border-left: 0; }
+  .fc-cell.now { background: var(--accent-soft); }
+  .fc-when { display: flex; align-items: baseline; gap: 7px; margin: 0; font-size: 0.86rem; }
+  .fc-when time { color: var(--sub); font-weight: 700; }
+  .fc-when b { font-weight: 800; }
+  .fc-now-tag {
+    display: none;
+    margin-left: auto;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .fc-cell.now .fc-now-tag { display: inline-block; }
+  .fc-rows { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .fc-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
+  .fc-rows span { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fc-rows b { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+  .fc-rows li:first-child b { font-size: 1.22rem; letter-spacing: -0.02em; }
+  .fc-empty { margin: 0; color: var(--sub); font-size: 0.95rem; font-weight: 700; }
+  .fc-cell.missed .fc-empty { color: color-mix(in srgb, var(--sub) 80%, transparent); font-weight: 600; }
+  .fc-cell.missed { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--border) 45%, transparent) 7px 8px); }
+  .fc-stamp { margin: auto 0 0; color: var(--sub); font-size: 0.76rem; font-weight: 600; }
+  .fc-stamp.warn { color: var(--warn); }
 
-  .hero-sum { margin: 12px 0 0; max-width: 60ch; color: var(--sub); font-size: 0.98rem; line-height: 1.7; }
-  .hero-sum b { font-weight: 700; color: var(--text); }
-  .hero-sum b.up { color: var(--up); }
-  .hero-sum b.down { color: var(--down); }
+  /* 실제 시각 눈금 — 칸 너비가 시간 길이와 같다 */
+  .fc-ruler { position: relative; height: 22px; margin: 4px 0 0; }
+  .fc-ruler span {
+    position: absolute;
+    left: var(--x);
+    top: 4px;
+    transform: translateX(-50%);
+    color: var(--sub);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .fc-ruler span:first-of-type { transform: none; }
+  .fc-ruler span:last-of-type { transform: translateX(-100%); }
+  .fc-nowline {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 9px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  .fc-nowline[hidden] { display: none; }
 
-  /* 한국장 현재 상태 라인 */
-  .hero-kr { margin: 13px 0 0; }
-  .hero-kr-line { margin: 0; display: flex; flex-wrap: wrap; gap: 7px 14px; }
-  .kr-tick { font-family: var(--font-num); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
-  .kr-tick b { font-weight: 700; color: var(--text); font-family: inherit; }
-  .kr-tick i { font-style: normal; font-weight: 700; margin-left: 3px; }
-  .kr-tick i.up { color: var(--up); }
-  .kr-tick i.down { color: var(--down); }
-  .kr-tick i.flat { color: var(--sub); }
-  .hero-kr-as { margin: 8px 0 0; font-size: 0.74rem; color: var(--sub); }
+  .fc-summary { margin: 12px 0 0; color: var(--sub); font-size: 0.92rem; }
+  .fc-summary b { font-weight: 800; }
+  .fc-summary b.flat { color: var(--text); }
+  .fc-summary-as { font-size: 0.82rem; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .sun { animation: none; bottom: calc(var(--sun, 12) * 1%); opacity: 1; transition: none; }
-    .hero-sky, .horizon-line { transition: none; }
-    html.js [data-reveal] .star, html.js [data-reveal].is-visible .star { opacity: 1; transform: translateX(-50%); transition: none; }
+  @media (max-width: 760px) {
+    .fc-strip { grid-template-columns: 1fr 1fr; }
+    .fc-cell { border-left: 0; border-top: 1px solid var(--border); }
+    .fc-cell:nth-child(2n) { border-left: 1px solid var(--border); }
+    .fc-cell:nth-child(-n + 2) { border-top: 0; }
+    .fc-ruler { display: none; }
+  }
+  @media (max-width: 360px) {
+    .fc-cell { padding: 12px 12px 10px; }
+    .fc-rows li { font-size: 0.82rem; }
   }
 </style>

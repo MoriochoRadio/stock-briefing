@@ -2,11 +2,12 @@
 import "../styles/global.css";
 import ChartModal from "../components/ChartModal.astro";
 import { base } from "../lib/base";
-import { TrendingUp, Archive, CalendarDays, LayoutGrid, Radar, SlidersHorizontal, Sun, Moon } from "@lucide/astro";
+import { Archive, CalendarDays, LayoutGrid, Sunrise, Sun, Moon } from "@lucide/astro";
 
 const { title = "아침 시장 브리핑", description = "미국·한국 증시 일일 맞춤 브리핑" } = Astro.props;
 const path = Astro.url.pathname;
 const isActive = (seg: string) => path.startsWith(base + seg);
+const isHome = path === base || path === base.replace(/\/$/, "") || path === base + "index.html";
 const canonical = Astro.site ? new URL(path, Astro.site).href : null;
 ---
 
@@ -26,7 +27,8 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
     <meta property="og:locale" content="ko_KR" />
     <meta name="twitter:card" content="summary" />
     <link rel="alternate" type="application/rss+xml" title="아침 시장 브리핑" href={`${base}rss.xml`} />
-    <link rel="icon" href={`data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>`} />
+    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='#13283f'/><path d='M7 21l6-6 5 4 8-9' fill='none' stroke='#fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/><path d='M21 10h5v5' fill='none' stroke='#fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>")}`} />
+    <meta name="theme-color" content="#13283f" />
     <!-- 저장된 테마(없으면 OS 설정)를 첫 페인트 전에 적용 (FOUC 방지) + JS 활성 표시 -->
     <script is:inline>
       (function () {
@@ -42,62 +44,37 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
       })();
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-    <!-- 숫자·라틴·라벨 전용 디스플레이 (시세에 고유한 인상) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" />
   </head>
   <body>
     <a href="#main" class="skip-link">본문 바로가기</a>
-    <div class="aurora" aria-hidden="true">
-      <b class="b1"></b>
-    </div>
-    <nav class="topbar" aria-label="주요 메뉴">
+    <header class="topbar">
       <div class="topbar-inner">
-        <a href={base} class="brand">
-          <span class="brand-mark"><TrendingUp size={17} stroke-width={2.5} /></span>
-          아침 시장 브리핑
+        <a href={base} class="brand" aria-label="아침 시장 브리핑 — 오늘">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-8" /><path d="M15 7h5v5" /></svg>
+          </span>
+          <span class="brand-name">아침 시장 브리핑</span>
         </a>
-        <div class="topbar-right">
-          <a href={`${base}#workspace`} class:list={["nav-link", { active: path === base }]}>
-            <SlidersHorizontal size={15} />
-            <span class="nav-label">데스크</span>
+        <nav class="mainnav" aria-label="주요 메뉴">
+          <a href={base} class:list={["nav-link", { active: isHome }]} aria-current={isHome ? "page" : undefined}>
+            <Sunrise size={16} aria-hidden="true" /><span>오늘</span>
           </a>
-          <a href={`${base}#focus`} class="nav-link">
-            <Radar size={15} />
-            <span class="nav-label">포커스</span>
+          <a href={`${base}dashboard/`} class:list={["nav-link", { active: isActive("dashboard") }]} aria-current={isActive("dashboard") ? "page" : undefined}>
+            <LayoutGrid size={16} aria-hidden="true" /><span>대시보드</span>
           </a>
-          <a
-            href={`${base}dashboard/`}
-            class:list={["nav-link", { active: isActive("dashboard") }]}
-            aria-current={isActive("dashboard") ? "page" : undefined}
-          >
-            <LayoutGrid size={15} />
-            <span class="nav-label">대시보드</span>
+          <a href={`${base}archive/`} class:list={["nav-link", { active: isActive("archive") || isActive("briefings") }]} aria-current={isActive("archive") ? "page" : undefined}>
+            <Archive size={16} aria-hidden="true" /><span>아카이브</span>
           </a>
-          <a
-            href={`${base}archive/`}
-            class:list={["nav-link", { active: isActive("archive") || isActive("briefings") }]}
-            aria-current={isActive("archive") ? "page" : undefined}
-          >
-            <Archive size={15} />
-            <span class="nav-label">아카이브</span>
+          <a href={`${base}reviews/`} class:list={["nav-link", { active: isActive("reviews") }]} aria-current={isActive("reviews") ? "page" : undefined}>
+            <CalendarDays size={16} aria-hidden="true" /><span>회고</span>
           </a>
-          <a
-            href={`${base}reviews/`}
-            class:list={["nav-link", { active: isActive("reviews") }]}
-            aria-current={isActive("reviews") ? "page" : undefined}
-          >
-            <CalendarDays size={15} />
-            <span class="nav-label">회고</span>
-          </a>
-          <button id="theme-toggle" type="button" aria-label="라이트 모드 전환" aria-pressed="false" title="다크/라이트 모드 전환">
-            <Sun size={16} class="icon-sun" />
-            <Moon size={16} class="icon-moon" />
-          </button>
-        </div>
+        </nav>
+        <button id="theme-toggle" type="button" aria-label="라이트 모드 전환" aria-pressed="false" title="주간/야간 화면 전환">
+          <Sun size={18} class="icon-sun" aria-hidden="true" />
+          <Moon size={18} class="icon-moon" aria-hidden="true" />
+        </button>
       </div>
-    </nav>
+    </header>
 
     <main id="main" class="container">
       <slot />
@@ -105,12 +82,10 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
 
     <footer class="footer">
       <div class="footer-inner">
-        <span class="foot-brand">
-          <span class="brand-mark"><TrendingUp size={15} stroke-width={2.5} /></span>
-          아침 시장 브리핑
-        </span>
+        <p class="foot-brand">아침 시장 브리핑</p>
         <p class="foot-meta">자동 생성 브리핑 · 투자 권유가 아닌 정보 제공입니다.</p>
-        <p class="foot-sub">평일 아침 브리핑 + 한국장 개장·장중·마감 스냅샷 · GitHub Actions 갱신 · 데이터 Yahoo Finance · CNN</p>
+        <p class="foot-sub">평일 아침 브리핑과 한국장 개장·장중·마감 점검을 GitHub Actions가 갱신합니다. 시세 Yahoo Finance(지연 시세) · 심리 지수 CNN · 뉴스 Google News.</p>
+        <p class="foot-links"><a href={`${base}rss.xml`}>RSS 구독</a><a href="https://github.com/MoriochoRadio/stock-briefing" rel="noopener">소스 코드</a></p>
       </div>
     </footer>
 
@@ -137,143 +112,133 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
       })();
     </script>
 
-    <!-- 스크롤 등장 · 포인터 글로우 · 상단바 그림자 -->
+    <!-- 상단바: 스크롤하면 아래 괘선을 진하게 -->
     <script is:inline>
       (function () {
-        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-        // 스크롤 등장: 뷰포트 진입 시 .is-visible 부여 (한 번만)
-        var reveals = document.querySelectorAll("[data-reveal]");
-        if (reduce || !("IntersectionObserver" in window)) {
-          reveals.forEach(function (el) { el.classList.add("is-visible"); });
-        } else {
-          var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (en) {
-              if (en.isIntersecting) {
-                en.target.classList.add("is-visible");
-                io.unobserve(en.target);
-              }
-            });
-          }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
-          reveals.forEach(function (el) { io.observe(el); });
-        }
-
-        // 포인터 추적 글로우: 커서 위치를 CSS 변수로
-        if (!reduce) {
-          window.addEventListener("pointermove", function (e) {
-            var t = e.target.closest ? e.target.closest("[data-glow]") : null;
-            if (!t) return;
-            var r = t.getBoundingClientRect();
-            t.style.setProperty("--gx", ((e.clientX - r.left) / r.width) * 100 + "%");
-            t.style.setProperty("--gy", ((e.clientY - r.top) / r.height) * 100 + "%");
-          }, { passive: true });
-        }
-
-        // 상단바 스크롤 그림자
         var topbar = document.querySelector(".topbar");
-        if (topbar) {
-          var onScroll = function () {
-            topbar.classList.toggle("scrolled", window.scrollY > 4);
-          };
-          window.addEventListener("scroll", onScroll, { passive: true });
-          onScroll();
-        }
+        if (!topbar) return;
+        var onScroll = function () { topbar.classList.toggle("scrolled", window.scrollY > 4); };
+        // 하위 sticky 막대(페이지 바로가기·브리핑 목차)가 상단바 바로 아래 붙도록 실제 높이를 넘긴다
+        var setH = function () { document.documentElement.style.setProperty("--topbar-h", topbar.offsetHeight + "px"); };
+        setH();
+        window.addEventListener("resize", setH, { passive: true });
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
       })();
     </script>
   </body>
 </html>
 
 <style>
+  /* 남색 머리띠 — 예보지 상단 띠 */
   .topbar {
     position: sticky;
     top: 0;
     z-index: 50;
-    border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--bg) 72%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--band);
+    color: var(--band-text);
+    border-bottom: 1px solid color-mix(in srgb, var(--band-text) 10%, transparent);
   }
+  .topbar.scrolled { box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.5); }
   .topbar-inner {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    max-width: 940px;
+    gap: 16px;
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 12px 20px;
+    padding: 0 20px;
+    min-height: 60px;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
+    min-height: 44px;
     font-weight: 800;
     font-size: 1.02rem;
-    color: var(--text);
+    color: var(--band-text);
     text-decoration: none;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
   }
   .brand-mark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    color: var(--band);
+    background: var(--band-text);
   }
-  .topbar-right { display: flex; align-items: center; gap: 6px; }
+  .mainnav { display: flex; align-items: center; gap: 2px; margin-left: auto; }
   .nav-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 10px;
-    color: var(--sub);
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    color: var(--band-sub);
     text-decoration: none;
-    font-size: 0.88rem;
+    font-size: 0.92rem;
     font-weight: 600;
+    white-space: nowrap;
     transition: color 0.15s, background-color 0.15s;
   }
-  .nav-link:hover { color: var(--accent); background: var(--card-hover); }
-  .nav-link.active { color: var(--accent); background: var(--card-hover); }
-  @media (max-width: 460px) {
-    .nav-link { padding: 7px 9px; }
-    .nav-label { display: none; }
+  .nav-link:hover { color: var(--band-text); background: color-mix(in srgb, var(--band-text) 8%, transparent); }
+  .nav-link.active { color: var(--band-text); }
+  .nav-link.active::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--band-text);
   }
+  .nav-link:focus-visible, .brand:focus-visible, #theme-toggle:focus-visible { outline-color: var(--band-text); }
   #theme-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--sub);
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--band-text) 18%, transparent);
+    background: transparent;
+    color: var(--band-text);
     cursor: pointer;
-    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+    transition: background-color 0.15s;
   }
-  #theme-toggle:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+  #theme-toggle:hover { background: color-mix(in srgb, var(--band-text) 10%, transparent); }
 
-  .container { max-width: 940px; margin: 0 auto; padding: 22px 20px 84px; }
-  .footer {
-    max-width: 940px;
-    margin: 56px auto 0;
-    padding: 26px 20px 52px;
-    border-top: 1px solid var(--border);
+  /* 휴대폰: 1줄 브랜드+토글, 2줄 메뉴(라벨 유지 — 아이콘만 두지 않는다) */
+  @media (max-width: 640px) {
+    .topbar-inner { flex-wrap: wrap; gap: 0 8px; padding: 6px 12px 0; }
+    .brand { margin-right: auto; }
+    .mainnav { order: 3; width: 100%; margin: 0 -4px; gap: 0; overflow-x: auto; }
+    .nav-link { flex: 1 0 auto; justify-content: center; padding: 0 10px; font-size: 0.88rem; }
+    .nav-link :global(svg) { display: none; }
   }
-  .footer-inner { display: flex; flex-direction: column; gap: 6px; }
-  .foot-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    font-weight: 800;
-    font-size: 0.96rem;
-    color: var(--text);
-    letter-spacing: -0.01em;
-    margin-bottom: 4px;
+
+  .container { max-width: 1120px; margin: 0 auto; padding: 8px 20px 72px; }
+  @media (max-width: 520px) { .container { padding: 4px 14px 56px; } }
+  .footer { border-top: 1px solid var(--rule); background: var(--bg-soft); }
+  .footer-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 20px 44px;
   }
-  .foot-meta { margin: 0; color: var(--sub); font-size: 0.82rem; }
-  .foot-sub { margin: 0; color: var(--sub); font-size: 0.76rem; }
+  .foot-brand { margin: 0 0 2px; font-weight: 800; font-size: 0.96rem; color: var(--text); letter-spacing: -0.01em; }
+  .foot-meta { margin: 0; color: var(--text); font-size: 0.86rem; }
+  .foot-sub { margin: 0; max-width: 70ch; color: var(--sub); font-size: 0.8rem; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; }
+  .foot-links a { display: inline-flex; align-items: center; min-height: 32px; color: var(--accent); font-size: 0.84rem; font-weight: 600; }
 </style>
