@@ -1,0 +1,54 @@
+---
+// 오늘 브리핑 요약 — 최신 브리핑 마크다운의 '1분 요약' 항목과 '연결고리 한 줄', 절 바로가기만.
+// 전문은 브리핑 화면(briefings/<날짜>/). AI 분석이 실패해 데이터만 실린 날은 그 사실을 먼저 밝힌다.
+import { summarizeBriefing, md, weekday } from "../../lib/cc";
+import { base } from "../../lib/base";
+
+const { id, body } = Astro.props as { id?: string; body?: string };
+const s = summarizeBriefing(body);
+const href = id ? `${base}briefings/${id}/` : null;
+const sections = s.sections.filter((x) => !/요약/.test(x.title)).slice(0, 6);
+---
+
+{!id ? (
+  <p class="cc-empty">아직 브리핑이 없어요. 첫 워크플로 실행 뒤 07:00 브리핑이 여기에 요약돼요.</p>
+) : (
+  <div class="bp">
+    {s.dataOnly ? (
+      <div class="bp-fail" role="note">
+        <p><b>{s.reason ?? "AI 분석 없음"}</b> — 이 날 브리핑은 AI 해설 없이 시세 표와 헤드라인만 실렸어요.</p>
+        <p class="bp-fail-sub">{md(id)} ({weekday(id)}) 07:00 생성 · 다음 실행 때 다시 시도해요. 시세는 위 지도·관심 종목 칸에서 볼 수 있어요.</p>
+      </div>
+    ) : (
+      <ol class="bp-points">
+        {s.points.map((p) => <li set:html={p} />)}
+      </ol>
+    )}
+    {s.link && <p class="bp-link"><b>연결고리</b> <span set:html={s.link} /></p>}
+    {sections.length > 0 && href && (
+      <nav class="bp-secs" aria-label="브리핑 절 바로가기">
+        {sections.map((x) => <a href={`${href}#${x.anchor}`}>{x.title}</a>)}
+      </nav>
+    )}
+  </div>
+)}
+
+<style>
+  .bp-points { margin: 2px 0 0; padding: 0 0 0 18px; list-style: decimal; display: grid; gap: 6px; font-size: 13px; line-height: 1.6; }
+  .bp-points li { padding-left: 2px; }
+  .bp-points li::marker { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bp-points :global(b) { font-weight: 700; }
+  .bp-link { margin: 8px 0 0; padding: 6px 10px; border-left: 2px solid var(--rule); background: var(--bg-soft); color: var(--sub); font-size: 12.5px; line-height: 1.55; }
+  .bp-link > b { margin-right: 4px; color: var(--text); }
+  .bp-fail { padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border)); border-radius: 2px; background: var(--warn-soft); font-size: 13px; line-height: 1.55; }
+  .bp-fail p { margin: 0; }
+  .bp-fail b { color: var(--warn); }
+  .bp-fail-sub { margin-top: 2px !important; color: var(--sub); font-size: 12px; }
+  .bp-secs { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 8px 0 0; border-top: 1px solid var(--border-soft); padding-top: 4px; }
+  .bp-secs a { display: inline-flex; align-items: center; min-height: 28px; color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none; }
+  .bp-secs a:hover { text-decoration: underline; }
+  @media (max-width: 760px), (pointer: coarse) {
+    .bp-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding-top: 0; }
+    .bp-secs a { min-height: 44px; padding: 0; border-bottom: 1px solid var(--border-soft); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; line-height: 44px; }
+  }
+</style>

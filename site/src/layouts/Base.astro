@@ -5,7 +5,7 @@ import IndexStrip from "../components/IndexStrip.astro";
 import { base } from "../lib/base";
 import { Sun, Moon } from "@lucide/astro";
 
-const { title = "아침 시장 브리핑", description = "미국·한국 증시 일일 맞춤 브리핑" } = Astro.props;
+const { title = "아침 시장 브리핑", description = "미국·한국 증시 일일 맞춤 브리핑", strip = true } = Astro.props;
 const path = Astro.url.pathname;
 const isActive = (seg: string) => path.startsWith(base + seg);
 const isHome = path === base || path === base.replace(/\/$/, "") || path === base + "index.html";
@@ -28,9 +28,9 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
     <meta property="og:locale" content="ko_KR" />
     <meta name="twitter:card" content="summary" />
     <link rel="alternate" type="application/rss+xml" title="아침 시장 브리핑" href={`${base}rss.xml`} />
-    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#191f28'/><rect x='7' y='17' width='3' height='8' rx='1' fill='#fff'/><rect x='12.5' y='12' width='3' height='13' rx='1' fill='#fff'/><rect x='18' y='14' width='3' height='11' rx='1' fill='#fff'/><rect x='23.5' y='8' width='3' height='17' rx='1' fill='#3ccf9a'/></svg>")}`} />
-    <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='#191f28'/><rect x='7' y='17' width='3' height='8' fill='#fff'/><rect x='12.5' y='12' width='3' height='13' fill='#fff'/><rect x='18' y='14' width='3' height='11' fill='#fff'/><rect x='23.5' y='8' width='3' height='17' fill='#3182f6'/></svg>")}`} />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1c22" media="(prefers-color-scheme: dark)" />
     <!-- 저장된 테마(없으면 OS 설정)를 첫 페인트 전에 적용 (FOUC 방지) + JS 활성 표시 -->
     <script is:inline>
       (function () {
@@ -52,16 +52,17 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
     <header class="topbar">
       <div class="topbar-inner">
         <a href={base} class="brand" aria-label="아침 시장 브리핑 — 오늘">
-          <svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-            <rect x="1" y="11" width="3" height="8" rx="1" />
-            <rect x="6.5" y="6" width="3" height="13" rx="1" />
-            <rect x="12" y="8" width="3" height="11" rx="1" />
-            <rect x="17" y="2" width="3" height="17" rx="1" class="now" />
+          <svg class="brand-mark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <rect x="1" y="11" width="3" height="8" />
+            <rect x="6.5" y="6" width="3" height="13" />
+            <rect x="12" y="8" width="3" height="11" />
+            <rect x="17" y="2" width="3" height="17" class="now" />
           </svg>
           <span class="brand-name">아침 시장 브리핑</span>
         </a>
         <nav class="mainnav" aria-label="주요 메뉴">
           <a href={base} class:list={["nav-link", { active: isHome }]} aria-current={isHome ? "page" : undefined}>오늘</a>
+          <a href={`${base}analysis/`} class:list={["nav-link", { active: isActive("analysis") }]} aria-current={isActive("analysis") ? "page" : undefined}>분석</a>
           <a href={`${base}dashboard/`} class:list={["nav-link", { active: isActive("dashboard") }]} aria-current={isActive("dashboard") ? "page" : undefined}>대시보드</a>
           <a href={`${base}archive/`} class:list={["nav-link", { active: isActive("archive") || isActive("briefings") }]} aria-current={isActive("archive") ? "page" : undefined}>아카이브</a>
           <a href={`${base}reviews/`} class:list={["nav-link", { active: isActive("reviews") }]} aria-current={isActive("reviews") ? "page" : undefined}>회고</a>
@@ -72,7 +73,7 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
         </button>
       </div>
     </header>
-    <IndexStrip />
+    {strip && <IndexStrip />}
 
     <main id="main" class="container">
       <slot />
@@ -139,47 +140,47 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
   .topbar-inner {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 20px;
     max-width: 1280px;
     margin: 0 auto;
     padding: 0 24px;
-    min-height: 56px;
+    min-height: 48px;
   }
   .brand {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    font-weight: 600;
-    font-size: 16px;
+    font-weight: 700;
+    font-size: 15px;
     color: var(--text);
     text-decoration: none;
     letter-spacing: -0.01em;
     white-space: nowrap;
   }
   .brand-mark { fill: var(--text); }
-  .brand-mark .now { fill: var(--accent); }
+  .brand-mark .now { fill: var(--accent-fill); }
   .mainnav { display: flex; align-items: stretch; align-self: stretch; gap: 4px; }
   .nav-link {
     position: relative;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 10px;
     color: var(--muted);
     text-decoration: none;
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 600;
     white-space: nowrap;
     transition: color 0.15s;
   }
   .nav-link:hover { color: var(--text); }
-  .nav-link.active { color: var(--text); font-weight: 600; }
+  .nav-link.active { color: var(--text); font-weight: 700; }
   .nav-link.active::after {
     content: "";
     position: absolute;
-    left: 12px;
-    right: 12px;
+    left: 10px;
+    right: 10px;
     bottom: -1px;
     height: 2px;
     background: var(--text);
@@ -204,16 +205,16 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
 
   /* 휴대폰: 1줄 브랜드+토글, 2줄 메뉴(같은 너비 네 칸) */
   @media (max-width: 640px) {
-    .topbar-inner { flex-wrap: wrap; gap: 0; padding: 0 16px; min-height: 52px; }
+    .topbar-inner { flex-wrap: wrap; gap: 0; padding: 0 12px; min-height: 48px; }
     .brand { margin-right: auto; }
     #theme-toggle { margin-left: 0; }
-    .mainnav { order: 3; width: calc(100% + 32px); margin: 0 -16px; gap: 0; border-top: 1px solid var(--border-soft); }
-    .nav-link { flex: 1 0 auto; justify-content: center; padding: 0 8px; font-size: 15px; }
+    .mainnav { order: 3; width: calc(100% + 24px); margin: 0 -12px; gap: 0; border-top: 1px solid var(--border-soft); }
+    .nav-link { flex: 1 0 auto; justify-content: center; padding: 0 4px; font-size: 14px; }
     .nav-link.active::after { left: 20%; right: 20%; }
   }
 
-  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px 80px; }
-  @media (max-width: 640px) { .container { padding: 0 16px 64px; } }
+  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px 40px; }
+  @media (max-width: 760px) { .container { padding: 0 12px 32px; } }
   .footer { border-top: 1px solid var(--border); }
   .footer-inner {
     display: flex;
@@ -221,13 +222,13 @@ const canonical = Astro.site ? new URL(path, Astro.site).href : null;
     gap: 4px;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 32px 24px 48px;
+    padding: 16px 24px 24px;
   }
-  .foot-brand { margin: 0 0 4px; font-weight: 600; font-size: 15px; color: var(--text); }
-  .foot-meta { margin: 0; max-width: 72ch; color: var(--sub); font-size: 14px; }
-  .foot-sub { margin: 0; color: var(--muted); font-size: 13px; }
-  .foot-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; }
-  .foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); }
+  .foot-brand { margin: 0 0 2px; font-weight: 700; font-size: 13px; color: var(--text); }
+  .foot-meta { margin: 0; max-width: 80ch; color: var(--sub); font-size: 12px; }
+  .foot-sub { margin: 0; color: var(--muted); font-size: 12px; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 2px 0 0; }
+  .foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); font-size: 12.5px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); }
   .foot-links a:hover { color: var(--text); }
-  @media (max-width: 640px) { .footer-inner { padding: 28px 16px 40px; } }
+  @media (max-width: 760px) { .footer-inner { padding: 12px 12px 20px; } }
 </style>

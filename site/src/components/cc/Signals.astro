@@ -1,0 +1,69 @@
+---
+// 핵심 신호 — 오늘 가장 최근 한국장 점검의 삼성전자·SK하이닉스 지표를 작은 표로 나란히.
+// 매매 신호가 아니라 '무엇을 먼저 볼지' 순서. 관찰 문구는 MarketFocus 와 같은 규칙.
+import intraday from "../../data/intraday.json";
+import { pct, tone } from "../../lib/cc";
+
+const id = intraday as any;
+const snap = (id?.snapshots ?? []).at(-1) ?? null;
+const stocks: any[] = (snap?.stocks ?? []).slice(0, 2);
+
+function signalOf(s: any) {
+  const rsi = typeof s.rsi14 === "number" ? s.rsi14 : null;
+  if (s.trend === "상승" && s.macd_dir === "상승" && (rsi === null || rsi < 70)) return { label: "추세 우위", t: "up" };
+  if ((rsi !== null && rsi >= 70) || s.rsi_state === "과매수") return { label: "과열 점검", t: "warn" };
+  if (s.trend === "하락" && s.macd_dir === "하락") return { label: "방어 관찰", t: "down" };
+  return { label: "방향 확인", t: "flat" };
+}
+const num = (v: any, d = 0) => (typeof v === "number" ? v.toLocaleString("ko-KR", { maximumFractionDigits: d, minimumFractionDigits: d }) : "–");
+const rows: { k: string; hint?: string; cells: { v: string; t?: string; sub?: string }[] }[] = stocks.length
+  ? [
+      { k: "현재가", cells: stocks.map((s) => ({ v: num(s.close) })) },
+      { k: "전일 대비", cells: stocks.map((s) => ({ v: pct(s.change_pct), t: tone(s.change_pct) })) },
+      { k: "개장 대비", cells: stocks.map((s) => ({ v: pct(s.vs_open_pct, 1), t: tone(s.vs_open_pct) })) },
+      { k: "20일선 대비", cells: stocks.map((s) => ({ v: pct(s.vs_sma20_pct, 1), t: tone(s.vs_sma20_pct) })) },
+      { k: "RSI(14)", cells: stocks.map((s) => ({ v: num(s.rsi14), sub: s.rsi_state })) },
+      { k: "MACD", cells: stocks.map((s) => ({ v: s.macd_dir ?? "–", t: s.macd_dir === "상승" ? "up" : s.macd_dir === "하락" ? "down" : undefined })) },
+      { k: "추세", cells: stocks.map((s) => ({ v: s.trend ?? "–" })) },
+      { k: "거래량", hint: "평소 대비", cells: stocks.map((s) => ({ v: typeof s.vol_ratio === "number" ? `${s.vol_ratio.toFixed(2)}배` : "–" })) },
+      { k: "관찰", cells: stocks.map((s) => { const g = signalOf(s); return { v: g.label, t: g.t }; }) },
+    ]
+  : [];
+---
+
+{stocks.length === 0 ? (
+  <p class="cc-empty">오늘 한국장 점검 기록이 아직 없어요. 09:10 개장 점검 뒤 채워져요.</p>
+) : (
+  <>
+    <table class="sg">
+      <thead>
+        <tr><th scope="col"><span class="sr-only">지표</span></th>{stocks.map((s) => <th scope="col" class="num">{s.name}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <th scope="row">{r.k}{r.hint && <small>{r.hint}</small>}</th>
+            {r.cells.map((c) => <td class:list={["num", c.t]}>{c.v}{c.sub && <small>{c.sub}</small>}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="sg-note">{`매매 신호가 아니라 관찰 순서예요 · ${snap.label} ${snap.time} 기준`}</p>
+  </>
+)}
+
+<style>
+  .sg { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .sg th, .sg td { height: 26px; padding: 0 0 0 8px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+  .sg th:first-child { padding-left: 0; }
+  .sg thead th.num { text-align: right; }
+  .sg thead th { height: 24px; color: var(--text); font-size: 12px; font-weight: 700; border-bottom: 1px solid var(--border); }
+  .sg tbody th { color: var(--sub); font-weight: 500; text-align: left; }
+  .sg tbody th small { margin-left: 4px; color: var(--muted); font-size: 11px; }
+  .sg td { font-weight: 600; text-align: right; }
+  .sg td small { margin-left: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
+  .sg td.warn { color: var(--warn); }
+  .sg td.flat { color: var(--text); }
+  .sg tbody tr:last-child th, .sg tbody tr:last-child td { border-bottom: 0; }
+  .sg-note { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
+</style>

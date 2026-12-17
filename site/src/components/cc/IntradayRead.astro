@@ -1,0 +1,50 @@
+---
+// 장중 해설 — 가장 최근 한국장 점검의 LLM 해설 첫 문단만. 전체 타임라인은 분석 화면(#intraday).
+import intraday from "../../data/intraday.json";
+import { paras } from "../../lib/market";
+import { md, engineLabel } from "../../lib/cc";
+import { base } from "../../lib/base";
+
+const id = intraday as any;
+const snap = (id?.snapshots ?? []).at(-1) ?? null;
+const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
+const html = (t: string) => esc(t.replace(/^▶\s*/, "")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const ps = paras(snap?.read).slice(0, 1);
+const engine = engineLabel(snap?.engine);
+const hasUs = Boolean(id?.us_semi?.stocks?.length);
+---
+
+{!snap ? (
+  <p class="cc-empty">오늘 한국장 점검 해설이 아직 없어요. 09:10 개장 점검 뒤 채워져요.</p>
+) : (
+  <div class="ir" data-ir-date={id.date}>
+    <p class="ir-when"><b>{snap.label}</b><span>{`${md(id.date)} ${snap.time} 관측`}</span><span class="cc-warn ir-stale" hidden>지난 거래일</span></p>
+    {ps.length ? (
+      <div class="ir-text">{ps.map((p: string) => <p set:html={html(p)} />)}</div>
+    ) : (
+      <p class="cc-empty">이번 점검은 AI 해설 없이 지표만 기록됐어요.</p>
+    )}
+    <p class="ir-foot">{engine ? `분석 ${engine}` : "AI 해설 없음"}{hasUs && <> · <a href={`${base}analysis/#us-semi`}>미국 반도체 연결 ›</a></>}</p>
+  </div>
+)}
+
+<script>
+  // 해설 날짜가 오늘(KST)이 아니면 '지난 거래일' 표시 (주말·휴일 열람 시 오해 방지)
+  const el = document.querySelector<HTMLElement>("[data-ir-date]");
+  if (el) {
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    if (el.dataset.irDate !== today) el.querySelector<HTMLElement>(".ir-stale")?.removeAttribute("hidden");
+  }
+</script>
+
+<style>
+  .ir-when { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 2px 0 4px; color: var(--muted); font-size: 12px; }
+  .ir-when b { color: var(--text); font-weight: 700; }
+  .ir-text { font-size: 13px; line-height: 1.65; }
+  .ir-text p { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 9; }
+  .ir-text :global(b) { font-weight: 700; }
+  .ir-foot { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
+  .ir-foot a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .ir-foot a:hover { text-decoration: underline; }
+  .ir-stale[hidden] { display: none; }
+</style>

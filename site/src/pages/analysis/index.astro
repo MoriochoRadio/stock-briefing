@@ -1,0 +1,106 @@
+---
+// 분석 화면 — 홈 '한눈에'에서 옮겨 온 긴 내용 전부(지운 것 없음).
+// 핵심 신호(고정 종목) · 한국장 점검 타임라인 · 미국 반도체 연결 · 가격과 이동평균 · 업종·시장 분위기 ·
+// 비교(상대 강도·생태계·되감기·지수 추이) · 나의 관찰(이 브라우저에만 저장) · 뉴스 기록 · 자료 상태.
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import IntelligenceRail from "../../components/IntelligenceRail.astro";
+import MarketFocus from "../../components/MarketFocus.astro";
+import IntradayTimeline from "../../components/IntradayTimeline.astro";
+import UsSemiReport from "../../components/UsSemiReport.astro";
+import StockCharts from "../../components/StockCharts.astro";
+import MarketMood from "../../components/MarketMood.astro";
+import QuoteCards from "../../components/QuoteCards.astro";
+import NewsHeadlines from "../../components/NewsHeadlines.astro";
+import RelativeStrength from "../../components/RelativeStrength.astro";
+import EcosystemPulse from "../../components/EcosystemPulse.astro";
+import MarketReplay from "../../components/MarketReplay.astro";
+import MarketChart from "../../components/MarketChart.astro";
+import PersonalWorkspace from "../../components/PersonalWorkspace.astro";
+import ObservationRules from "../../components/ObservationRules.astro";
+import NewsDelta from "../../components/NewsDelta.astro";
+import NarrativeDelta from "../../components/NarrativeDelta.astro";
+import EventTimeline from "../../components/EventTimeline.astro";
+import DataStatus from "../../components/DataStatus.astro";
+import intraday from "../../data/intraday.json";
+import { base } from "../../lib/base";
+import { md, weekday } from "../../lib/cc";
+
+const latest = (await getCollection("briefings")).sort((a, b) => b.id.localeCompare(a.id))[0];
+const id = intraday as any;
+---
+
+<Base title="분석 — 아침 시장 브리핑" description="한국장 점검 전체, 가격 차트, 비교, 나의 관찰, 뉴스 기록">
+  <header class="hero an-head">
+    <h1 class="hero-date">분석 <span class="hero-wd">{id?.date ? `${md(id.date)} (${weekday(id.date)})` : ""}{id?.updated_kst ? ` · ${id.updated_kst.slice(11)} 갱신` : ""}</span></h1>
+    <p class="hero-sum">홈 '한눈에'의 각 칸을 자세히 보는 화면입니다. 장중 점검 전체와 차트, 비교, 나의 관찰, 뉴스 기록이 있습니다.{latest && <> 오늘 아침 브리핑 전문은 <a class="text-link" href={`${base}briefings/${latest.id}/`}>{md(latest.id)} 브리핑</a>에서 봅니다.</>}</p>
+  </header>
+
+  <IntelligenceRail />
+
+  <div class="an-grid">
+    <div class="an-main">
+      <MarketFocus />
+      <IntradayTimeline />
+      <UsSemiReport />
+      <div data-density-section="optional">
+        <StockCharts />
+        <div class="stack-gap"><MarketMood part="sectors" /></div>
+      </div>
+    </div>
+    <aside class="an-rail" aria-label="시세·시장 분위기·헤드라인">
+      <QuoteCards />
+      <div data-density-section="optional" class="rail-stack">
+        <MarketMood part="gauge" />
+        <div id="news-list"><NewsHeadlines /></div>
+      </div>
+    </aside>
+  </div>
+
+  <div data-density-section="optional">
+    <h2 class="eyebrow">비교 <small>같은 시작점 100 기준</small></h2>
+    <div class="pair pair-wide">
+      <RelativeStrength />
+      <EcosystemPulse />
+    </div>
+    <div class="pair">
+      <MarketReplay />
+      <MarketChart />
+    </div>
+  </div>
+
+  <h2 class="eyebrow">나의 관찰 <small>이 브라우저에만 저장</small></h2>
+  <PersonalWorkspace />
+  <ObservationRules />
+
+  <div data-density-section="optional">
+    <h2 class="eyebrow" id="news">뉴스 기록</h2>
+    <div class="pair">
+      <NewsDelta />
+      <NarrativeDelta />
+    </div>
+    <EventTimeline />
+  </div>
+
+  <DataStatus />
+</Base>
+
+<style>
+  .an-head { padding-top: 16px; }
+  .an-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 8px; align-items: start; }
+  .an-rail { display: grid; gap: 8px; margin-top: 8px; }
+  @media (min-width: 1080px) {
+    .an-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+  }
+  .an-main > :global(.card) { margin-top: 8px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
+  .pair + .pair { margin-top: 8px; }
+  .pair > :global(.card + .card) { margin-top: 0; }
+  @media (min-width: 1080px) {
+    .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .pair-wide { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  }
+  .rail-stack { display: grid; gap: 8px; }
+  .rail-stack :global(.card + .card) { margin-top: 0; }
+  .stack-gap { margin-top: 8px; }
+</style>

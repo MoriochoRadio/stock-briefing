@@ -4,12 +4,13 @@ import history from "../data/history.json";
 import intraday from "../data/intraday.json";
 import quality from "../data/quality.json";
 
-// 시점 반응형 "오늘의 시장 예보" 머리.
-//  - 하루 네 번의 점검(07:00 밤사이 미국장 · 09:10 개장 · 12:30 장중 · 15:40 마감)을
-//    동네예보의 시간별 칸처럼 실제 시간 길이에 비례한 띠로 놓는다.
-//  - 관측된 칸엔 수치와 관측 시각, 아직이면 '예정', 지나갔는데 없으면 '기록 없음'.
-//  - data-phase 는 빌드 시점 값이며, 브라우저에서 현재 KST로 다시 보정한다.
-const { date } = Astro.props as { date?: string };
+// 시점 반응형 홈 머리 ('한눈에' 컨트롤 센터).
+//  part="head"   : 화면 제목(날짜) + 지금 시점(개장 전·오전장…) + 갱신 시각·분석 엔진
+//  part="checks" : 하루 네 번의 점검(07:00 밤사이 미국장 · 09:10 개장 · 12:30 장중 · 15:40 마감)을
+//                  실제 시간 길이에 비례한 칸으로 한 줄에. 관측된 칸엔 수치와 관측 시각,
+//                  아직이면 '예정', 지나갔는데 없으면 '기록 없음'.
+//  data-phase 는 빌드 시점 값이며, 브라우저에서 현재 KST로 다시 보정한다(문서 전체의 [data-phase-label] 포함).
+const { date, part = "head", href } = Astro.props as { date?: string; part?: "head" | "checks"; href?: string };
 const id = intraday as any;
 // 빌드 시점에 아는 가장 최신 날짜(브리핑·인트라데이·센티먼트 중 최신)
 const asOf = [date, id?.date, sentiment.asOf].filter(Boolean).sort().pop() ?? "";
@@ -141,59 +142,53 @@ const dataDate = id?.date ?? asOf;
 const hasAny = slots.some((s) => s.captured);
 ---
 
-<header class="forecast" data-phase={phase} data-date={dataDate} aria-labelledby="forecast-title">
-  <div class="fc-top">
-    <div class="fc-title-wrap">
-      <h1 class="fc-title" id="forecast-title"><span data-date-text>{dateText}</span> <span class="fc-wd" data-date-wd>{weekday && `${weekday}요일`}</span></h1>
-      <p class="fc-sub">
-        <b class="fc-phase" data-phase-label>{PHASE_META[phase].label}</b>
-        <span data-phase-when>{PHASE_META[phase].sunLabel}</span>
-      </p>
-    </div>
-    <dl class="fc-meta">
-      {id?.updated_kst && <div><dt>마지막 갱신</dt><dd>{id.updated_kst.slice(5).replace("-", ".")} KST</dd></div>}
-      {engineText && <div><dt>분석</dt><dd>{engineText.replace(/^AI 분석 · /, "")}</dd></div>}
-    </dl>
-  </div>
-
-  {hasAny && (
-    <div class="fc-board card">
-      <div class="fc-ruler" aria-hidden="true">
-        <i class="fc-elapsed" data-elapsed hidden></i>
-        {[6, 9, 12, 15, 18].map((h) => (
-          <span style={`--x:${((h * 60 - SPAN_START) / (SPAN_END - SPAN_START)) * 100}%`}>{String(h).padStart(2, "0")}시</span>
-        ))}
-        <i class="fc-nowline" data-nowline hidden></i>
-      </div>
-      <ol class="fc-strip" aria-label={`${dateText} 시간별 점검`} style={`--cols:${slots.map((s) => `${s.end - s.start}fr`).join(" ")}`}>
-        {slots.map((s) => (
-          <li class:list={["fc-cell", s.key, { captured: s.captured, now: PHASE_SLOT[phase] === s.key }]} data-slot={s.key} data-slot-start={s.start} data-slot-end={s.end}>
-            <p class="fc-when"><time>{s.time}</time> <b>{s.title}</b></p>
-            {s.captured ? (
-              <ul class="fc-rows">
-                {s.rows.map((r) => (
-                  <li><span>{r.name}</span><b class={toneOf(r.change)}>{fmtPct(r.change)}</b></li>
-                ))}
-              </ul>
-            ) : (
-              <p class="fc-empty" data-slot-empty>예정</p>
-            )}
-            {s.stamp && <p class:list={["fc-stamp", { warn: s.delayed }]}>{s.stamp}{s.delayed && s.key !== "us" && " · 지연"}</p>}
-          </li>
-        ))}
-      </ol>
-    </div>
-  )}
-
-  {all.length > 0 && (
-    <p class="fc-summary">
-      섹터 흐름 <b class={moodTone}>{mood}</b>
-      {fng && <><span class="sep">·</span>미국 투자심리 <b class={fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}>{fng.label} {fng.score}</b></>}
-      {sentiment.asOf && <span class="fc-summary-as"><span class="sep">·</span>{shortDate(sentiment.asOf)} 수집</span>}
+{part === "head" ? (
+  <header class="cc-head forecast" data-phase={phase} data-date={dataDate} aria-labelledby="forecast-title">
+    <h1 class="cc-title" id="forecast-title">시장 한눈에<span class="cc-date"><time datetime={asOf} data-date-text>{`${dateText}${weekday ? ` (${weekday})` : ""}`}</time></span></h1>
+    <p class="cc-headmeta">
+      <span><b data-phase-label>{PHASE_META[phase].label}</b></span>
+      {id?.updated_kst && <span>{`${id.updated_kst.slice(5).replace("-", ".")} 갱신`}</span>}
+      {engineText && <span>{engineText}</span>}
     </p>
-  )}
-</header>
+  </header>
+) : (
+  <section class="cc-panel cc-checks forecast" data-phase={phase} data-date={dataDate} aria-labelledby="checks-title" style="grid-area:chk">
+    <header class="cc-ph">
+      <h2 class="cc-pt" id="checks-title">오늘 점검 <span class="cc-dim">하루 네 번</span></h2>
+      <span class="cc-ph-right">
+        <span class="cc-dim">{`${dateText.replace(/^\d+년 /, "")}${weekday ? ` (${weekday})` : ""} · 06–18시 비율`}</span>
+        {href && <a class="cc-more" href={href}>전체<span class="sr-only"> 오늘 점검</span><span aria-hidden="true">&nbsp;›</span></a>}
+      </span>
+    </header>
+    <div class="fc-track" aria-hidden="true"><i class="fc-elapsed" data-elapsed hidden></i><i class="fc-nowline" data-nowline hidden></i></div>
+    <ol class="fc-strip" aria-label={`${dateText} 시간별 점검`} style={`--cols:${slots.map((s) => `${s.end - s.start}fr`).join(" ")}`}>
+      {slots.map((s) => (
+        <li class:list={["fc-cell", s.key, { captured: s.captured, now: PHASE_SLOT[phase] === s.key }]} data-slot={s.key} data-slot-start={s.start} data-slot-end={s.end}>
+          <p class="fc-when"><time>{s.time}</time> <b>{s.title}</b><span class="fc-now" aria-hidden="true">지금</span></p>
+          {s.captured ? (
+            <ul class="fc-rows">
+              {s.rows.map((r) => (
+                <li><span>{r.name}</span><b class={toneOf(r.change)}>{fmtPct(r.change)}</b></li>
+              ))}
+            </ul>
+          ) : (
+            <p class="fc-empty"><b data-slot-empty>예정</b><span data-slot-note>{s.time} 이후 채워져요</span></p>
+          )}
+          {s.stamp && <p class:list={["fc-stamp", { warn: s.delayed }]}>{s.stamp}{s.delayed && s.key !== "us" && " · 지연"}</p>}
+        </li>
+      ))}
+    </ol>
+    {all.length > 0 && (
+      <p class="fc-summary">
+        <span>섹터 흐름</span><b class={moodTone}>{mood}</b>
+        {fng && <><span class="sep" aria-hidden="true">·</span><span>미국 투자심리</span><b class={fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat"}>{`${fng.label} ${fng.score}`}</b></>}
+        {sentiment.asOf && <span class="fc-summary-as"><span class="sep" aria-hidden="true">·</span>{`${shortDate(sentiment.asOf)} 수집`}</span>}
+      </p>
+    )}
+  </section>
+)}
 
+{part === "checks" && (
 <script is:inline>
   // 브라우저에서 현재 KST 기준으로 시점(data-phase)·'지금' 칸·빈 칸 상태를 재보정 (빌드 사이에도 정확)
   (function () {
@@ -210,7 +205,7 @@ const hasAny = slots.some((s) => s.captured);
     var day = kst.getUTCDay(), h = kst.getUTCHours();
     var mins = h * 60 + kst.getUTCMinutes();
     var today = kst.toISOString().slice(0, 10);
-    var hero = document.querySelector(".forecast");
+    var hero = document.querySelector(".cc-checks");
     if (!hero) return;
 
     // 날짜는 실제 데이터 기준일을 그대로 유지한다. 접속 시점의 '오늘'으로 바꾸면
@@ -218,11 +213,9 @@ const hasAny = slots.some((s) => s.captured);
 
     var p = (day === 0 || day === 6) ? "closed"
       : h < 9 ? "dawn" : h < 12 ? "morning" : h < 15 ? "midday" : h < 18 ? "close" : "night";
-    hero.setAttribute("data-phase", p);
-    var lab = hero.querySelector("[data-phase-label]");
-    var whenEl = hero.querySelector("[data-phase-when]");
-    if (lab) lab.textContent = META[p][0];
-    if (whenEl) whenEl.textContent = META[p][1];
+    document.querySelectorAll(".forecast").forEach(function (el) { el.setAttribute("data-phase", p); });
+    document.querySelectorAll("[data-phase-label]").forEach(function (el) { el.textContent = META[p][0]; });
+    document.querySelectorAll("[data-phase-when]").forEach(function (el) { el.textContent = META[p][1]; });
 
     var isToday = hero.getAttribute("data-date") === today;
     hero.querySelectorAll("[data-slot]").forEach(function (cell) {
@@ -234,6 +227,8 @@ const hasAny = slots.some((s) => s.captured);
         // 오늘 데이터인데 아직 그 시각 전이면 '예정', 지났거나 지난 날짜면 '기록 없음'
         var pending = isToday && mins < start + 60;
         empty.textContent = pending ? "예정" : "기록 없음";
+        var note = cell.querySelector("[data-slot-note]");
+        if (note && !pending) note.textContent = isToday ? "이 시간 점검이 아직 안 들어왔어요" : "휴장이거나 점검이 실행되지 않았어요";
         cell.classList.toggle("missed", !pending);
       }
     });
@@ -249,132 +244,62 @@ const hasAny = slots.some((s) => s.captured);
     }
   })();
 </script>
+)}
 
 <style>
-  .forecast { margin: 32px 0 0; }
-  .fc-top {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px 32px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
-  }
-  .fc-title {
-    margin: 0;
-    font-size: 28px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.25;
-  }
-  .fc-wd { color: var(--muted); font-weight: 400; }
-  .fc-sub {
+  /* 머리: 큰 글자 없이 한 줄 (뉴스톡 is-cc 머리: 제목 17 · 날짜 12) */
+  .cc-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
-    margin: 6px 0 0;
-    color: var(--sub);
-    font-size: 15px;
+    gap: 2px 14px;
+    margin: 16px 0 8px;
   }
-  .fc-phase { color: var(--text); font-weight: 600; }
-  .fc-meta { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
-  .fc-meta div { display: flex; align-items: baseline; gap: 8px; }
-  .fc-meta dt { color: var(--muted); font-size: 13px; }
-  .fc-meta dd { margin: 0; font-size: 14px; font-weight: 500; }
+  .cc-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; }
+  .cc-date { margin-left: 8px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .cc-phase { margin: 0; color: var(--sub); font-size: 12.5px; }
+  .cc-phase b { color: var(--text); font-weight: 700; }
+  .cc-headmeta { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0 0 0 auto; color: var(--muted); font-size: 12px; }
+  .cc-headmeta span + span::before { content: "·"; margin-right: 12px; color: var(--rule); }
+  .cc-headmeta b { color: var(--text); font-weight: 700; }
 
-  /* ── 하루 시간축 위 네 번의 점검 ─────────────── */
-  .fc-board { padding: 0; overflow: hidden; }
-  .fc-ruler { position: relative; height: 36px; margin: 0 20px; }
-  .fc-ruler::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 2px;
-    background: var(--border);
-  }
-  .fc-elapsed {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: 2px;
-    background: color-mix(in srgb, var(--accent) 55%, var(--border));
-  }
-  .fc-ruler span {
-    position: absolute;
-    left: var(--x);
-    top: 10px;
-    transform: translateX(-50%);
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .fc-ruler span:first-of-type { transform: none; }
-  .fc-ruler span:last-of-type { transform: translateX(-100%); }
-  .fc-nowline {
-    position: absolute;
-    bottom: -4px;
-    width: 10px;
-    height: 10px;
-    margin-left: -5px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 3px var(--card);
-  }
+  /* 오늘 점검: 시간 비례 네 칸 + 위쪽 2px 경과 막대 */
+  .fc-track { position: relative; height: 2px; background: var(--border-soft); }
+  .fc-elapsed { position: absolute; left: 0; top: 0; height: 2px; background: color-mix(in srgb, var(--accent-fill) 60%, var(--border)); }
+  .fc-nowline { position: absolute; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent-fill); box-shadow: 0 0 0 2px var(--card); }
   .fc-elapsed[hidden], .fc-nowline[hidden] { display: none; }
-
-  .fc-strip {
-    display: grid;
-    grid-template-columns: var(--cols);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .fc-cell {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    padding: 16px 20px 20px;
-  }
-  .fc-cell + .fc-cell { border-left: 1px solid var(--border-soft); }
-  .fc-cell.now { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
-  .fc-when { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; }
-  .fc-when time { color: var(--muted); font-size: 13px; }
-  .fc-when b { font-weight: 600; }
-  .fc-cell.now .fc-when b { color: var(--accent); }
-  .fc-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-  .fc-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .fc-strip { display: grid; grid-template-columns: var(--cols); margin: 0; padding: 0; list-style: none; }
+  .fc-cell { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px 8px; }
+  .fc-cell + .fc-cell { border-left: 1px solid var(--border); }
+  .fc-cell.now { background: color-mix(in srgb, var(--accent-fill) 6%, var(--card)); }
+  .fc-when { display: flex; align-items: baseline; gap: 6px; margin: 0; font-size: 12.5px; }
+  .fc-when time { color: var(--muted); font-size: 12px; }
+  .fc-when b { font-weight: 700; }
+  .fc-now { display: none; margin-left: auto; padding: 0 4px; border: 1px solid var(--accent); border-radius: 2px; color: var(--accent); font-size: 11px; font-weight: 700; line-height: 1.4; }
+  .fc-cell.now .fc-now { display: inline-block; }
+  .fc-rows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .fc-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 21px; font-size: 12.5px; }
   .fc-rows span { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fc-rows b { font-size: 15px; font-weight: 600; white-space: nowrap; }
-  .fc-rows li:first-child b { font-size: 20px; letter-spacing: -0.01em; }
-  .fc-empty { margin: 0; color: var(--muted); font-size: 14px; }
-  .fc-stamp { margin: auto 0 0; color: var(--muted); font-size: 12px; }
+  .fc-rows b { font-weight: 700; white-space: nowrap; }
+  .fc-empty { display: grid; gap: 0; margin: 0; font-size: 12.5px; }
+  .fc-empty b { font-weight: 700; color: var(--sub); }
+  .fc-empty span { color: var(--muted); font-size: 12px; }
+  .fc-cell.missed .fc-empty b { color: var(--muted); }
+  .fc-cell.missed { background: color-mix(in srgb, var(--bg-soft) 60%, var(--card)); }
+  .fc-stamp { margin: auto 0 0; color: var(--muted); font-size: 11.5px; }
   .fc-stamp.warn { color: var(--warn); }
-
-  .fc-summary { margin: 12px 0 0; color: var(--sub); font-size: 14px; }
-  .fc-summary b { font-weight: 600; }
+  .fc-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); color: var(--sub); font-size: 12px; }
+  .fc-summary b { font-weight: 700; }
   .fc-summary b.flat { color: var(--text); }
-  .fc-summary .sep { margin: 0 8px; color: var(--rule); }
+  .fc-summary .sep { margin: 0 6px; color: var(--rule); }
   .fc-summary-as { color: var(--muted); }
 
   @media (max-width: 760px) {
-    .forecast { margin-top: 24px; }
-    .fc-title { font-size: 24px; }
-    .fc-top { margin-bottom: 16px; }
-    .fc-ruler { display: none; }
+    .cc-head { margin-top: 12px; }
+    .cc-headmeta { margin-left: 0; width: 100%; }
     .fc-strip { grid-template-columns: 1fr 1fr; }
-    .fc-cell { padding: 16px; }
     .fc-cell + .fc-cell { border-left: 0; }
-    .fc-cell:nth-child(2n) { border-left: 1px solid var(--border-soft); }
-    .fc-cell:nth-child(n + 3) { border-top: 1px solid var(--border-soft); }
-  }
-  @media (max-width: 360px) {
-    .fc-cell { padding: 12px; }
-    .fc-rows li { font-size: 13px; }
-    .fc-rows li:first-child b { font-size: 18px; }
+    .fc-cell:nth-child(2n) { border-left: 1px solid var(--border); }
+    .fc-cell:nth-child(n + 3) { border-top: 1px solid var(--border); }
   }
 </style>

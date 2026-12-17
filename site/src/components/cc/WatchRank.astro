@@ -1,0 +1,93 @@
+---
+// 관심 종목 순위 — 뉴스톡 '화제 종목' 칸처럼 한 줄씩: 이름 · 종가 · 등락 막대 · 30일 흐름 · 등락률.
+// 시장(한국·미국)마다 종가 기준일이 달라 묶음 머리에 기준일, 최신 세션을 못 받은 종목은 그 줄에 실제 기준일(경고색).
+import history from "../../data/history.json";
+import series from "../../data/series.json";
+import { tvSymbol } from "../../lib/tv";
+import { kindOf } from "../../lib/groups";
+import { sparkPath, fmtNum } from "../../lib/market";
+import { pct, tone, md } from "../../lib/cc";
+
+const latest: any = (history as any[]).at(-1) ?? null;
+const all = series as Record<string, [string, number][]>;
+const isKr = (t: string) => /\.(KS|KQ)$/.test(t);
+const stocks = (latest?.quotes ?? []).filter((q: any) => kindOf(q.ticker) === "stock" && Number.isFinite(q.change_pct));
+const maxAbs = Math.max(1, ...stocks.map((q: any) => Math.abs(q.change_pct)));
+const SW = 44, SH = 16;
+const groups = [
+  { label: "한국", list: stocks.filter((q: any) => isKr(q.ticker)) },
+  { label: "미국", list: stocks.filter((q: any) => !isKr(q.ticker)) },
+]
+  .filter((g) => g.list.length)
+  .map((g) => {
+    const dates = [...new Set(g.list.map((q: any) => q.date).filter(Boolean))].sort() as string[];
+    const lagAll = g.list.every((q: any) => q.lagging);
+    return { ...g, list: [...g.list].sort((a: any, b: any) => b.change_pct - a.change_pct), top: dates.at(-1), lagAll, expected: g.list.find((q: any) => q.expected_date)?.expected_date };
+  });
+---
+
+{groups.length > 0 ? (
+  <div class="wr">
+    {groups.map((g) => (
+      <div class="wr-g">
+        <p class="cc-sub"><span>{g.label}</span><span class:list={{ "cc-warn": g.lagAll }}>{md(g.top)} 종가{g.lagAll && ` · ${md(g.expected)} 미수신`}</span></p>
+        <ul class="wr-list">
+          {g.list.map((q: any) => {
+            const s = (all[q.ticker] ?? []).slice(-30).map((p) => p[1]);
+            const sp = sparkPath(s, SW, SH, 1.5);
+            const t = tone(q.change_pct);
+            const lag = !g.lagAll && (q.lagging || q.date !== g.top);
+            const w = (Math.abs(q.change_pct) / maxAbs) * 50;
+            const tv = tvSymbol(q.ticker);
+            const label = `${q.name} ${fmtNum(q.close)}, ${pct(q.change_pct)}, ${q.date} 종가${q.lagging ? ` (최신 ${q.expected_date} 세션 미수신)` : ""}`;
+            const inner = (
+              <>
+                <span class="cc-name">{q.name}{lag && <small class="cc-warn">{md(q.date)}</small>}</span>
+                <span class="num wr-close">{fmtNum(q.close)}</span>
+                <span class="wr-bar" aria-hidden="true"><i class={t} style={t === "down" ? `right:50%;width:${w.toFixed(1)}%` : `left:50%;width:${w.toFixed(1)}%`}></i></span>
+                {sp ? (
+                  <svg class={`wr-spark ${t}`} viewBox={`0 0 ${SW} ${SH}`} aria-hidden="true"><path d={sp.line} fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round" /></svg>
+                ) : <span class="wr-spark"></span>}
+                <span class={`num cc-rate ${t}`}>{pct(q.change_pct)}</span>
+              </>
+            );
+            return (
+              <li>
+                {tv ? (
+                  <button type="button" class="cc-row wr-row" data-tv={tv} data-name={q.name} aria-label={`${label} — 실시간 차트 열기`}>{inner}</button>
+                ) : (
+                  <div class="cc-row wr-row" aria-label={label} role="group">{inner}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))}
+  </div>
+) : (
+  <p class="cc-empty">관심 종목 시세가 아직 없어요. 첫 수집 뒤 채워져요.</p>
+)}
+
+<style>
+  .wr-g + .wr-g { margin-top: 4px; }
+  .wr-list { margin: 0; padding: 0; list-style: none; }
+  .wr-list li:last-child .cc-row { border-bottom: 0; }
+  .wr-row { grid-template-columns: minmax(0, 1fr) 72px 40px 44px 58px; width: 100%; padding: 0; border-left: 0; border-right: 0; border-top: 0; background: none; font: inherit; text-align: left; }
+  button.wr-row { cursor: pointer; }
+  .wr-close { text-align: right; color: var(--sub); }
+  .wr-bar { position: relative; height: 8px; background: var(--bg-soft); }
+  .wr-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--rule); }
+  .wr-bar i { position: absolute; top: 0; bottom: 0; }
+  .wr-bar i.up { background: var(--up); }
+  .wr-bar i.down { background: var(--down); }
+  .wr-spark { display: block; width: 44px; height: 16px; color: var(--muted); }
+  .wr-spark.up { color: var(--up); }
+  .wr-spark.down { color: var(--down); }
+  .cc-name small { margin-left: 4px; font-size: 11px; font-weight: 500; }
+  @media (max-width: 760px), (pointer: coarse) { .wr-row { min-height: 44px; } }
+  @media (max-width: 380px) {
+    .wr-row { grid-template-columns: minmax(0, 1fr) 68px 32px 54px; }
+    .wr-spark { display: none; }
+  }
+</style>

@@ -1,0 +1,50 @@
+---
+// 자료 상태 (작게) — 수집이 다 됐는지, 기준일이 밀린 종목이 있는지. 자세한 안내는 분석 화면 아래 '자료 상태'.
+import quality from "../../data/quality.json";
+import intraday from "../../data/intraday.json";
+import { md } from "../../lib/cc";
+
+const q = quality as any;
+const id = intraday as any;
+const groups = q.groups ?? {};
+const dq = id?.dataQuality ?? null;
+const lagging = Object.values(groups).flatMap((g: any) => g?.lagging ?? []) as any[];
+const partial = Object.values(groups).some((g: any) => g?.status === "partial") || Boolean(dq && dq.primaryReceived < dq.primaryExpected);
+const delayed = Boolean(dq?.delayed);
+const state = delayed ? "지연 시세" : partial ? "일부 수집" : lagging.length ? "일부 기준일 지연" : "수집 완료";
+const caution = delayed || partial || lagging.length > 0;
+const rows = [
+  ...Object.values(groups).map((g: any) => ({ k: g.label, v: `${g.received}/${g.expected}`, sub: (g.asOfDates ?? []).map(md).join("·"), warn: (g.lagging ?? []).length > 0 })),
+  dq ? { k: "한국장 점검", v: `${dq.primaryReceived}/${dq.primaryExpected}`, sub: (dq.primaryAsOfDates ?? []).map(md).join("·"), warn: dq.delayed } : null,
+  q.newsCollected != null ? { k: "기사", v: String(q.newsCollected), sub: `검색어 ${q.newsQueries ?? "–"}개`, warn: !q.newsCollected } : null,
+].filter(Boolean) as any[];
+const lagNames = lagging.slice(0, 3).map((l) => l.name || l.ticker).join("·") + (lagging.length > 3 ? ` 외 ${lagging.length - 3}` : "");
+const lagDates = [...new Set(lagging.map((l) => l.asOf))].map(md).join("·");
+const lagExp = [...new Set(lagging.map((l) => l.expected))].map(md).join("·");
+const llmAlerts = (q.llm?.alerts ?? []) as string[];
+---
+
+<div class="sm2">
+  <p class:list={["sm2-state", { caution }]}><b>{state}</b> <span>{id?.updated_kst ? `${md(id.updated_kst.slice(0, 10))} ${id.updated_kst.slice(11)} 반영` : q.generatedAt ? `${q.generatedAt.slice(5, 10).replace("-", ".")} 반영` : ""}</span></p>
+  <dl class="sm2-list">
+    {rows.map((r) => (
+      <div class="cc-row sm2-row"><dt>{r.k}</dt><dd class="num"><b class:list={{ "cc-warn": r.warn }}>{r.v}</b><small>{r.sub}</small></dd></div>
+    ))}
+  </dl>
+  {lagging.length > 0 && <p class="sm2-note cc-warn">{lagNames} — {lagExp} 세션 미수신, {lagDates} 값으로 표시</p>}
+  {llmAlerts.length > 0 && <p class="sm2-note cc-warn">{llmAlerts[0]}</p>}
+</div>
+
+<style>
+  .sm2-state { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; font-size: 12.5px; }
+  .sm2-state b { color: var(--text); font-weight: 700; }
+  .sm2-state.caution b { color: var(--warn); }
+  .sm2-state span { color: var(--muted); font-size: 12px; }
+  .sm2-list { margin: 0; }
+  .sm2-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .sm2-row:last-child { border-bottom: 0; }
+  .sm2-row dt { color: var(--sub); }
+  .sm2-row dd { margin: 0; text-align: right; }
+  .sm2-row dd small { margin-left: 4px; color: var(--muted); font-size: 11px; }
+  .sm2-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.5; }
+</style>

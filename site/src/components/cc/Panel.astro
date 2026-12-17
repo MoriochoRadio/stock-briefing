@@ -1,0 +1,27 @@
+---
+// '한눈에' 칸 하나: 제목 + 오른쪽 기준 정보 + '전체 ›' 링크 (뉴스톡 HomeControl 의 Panel 과 같은 모양)
+interface Props {
+  title: string;
+  id?: string;
+  href?: string;
+  more?: string;
+  meta?: string;
+  metaWarn?: boolean;
+  class?: string;
+  area?: string;
+}
+const { title, id, href, more = "전체", meta, metaWarn = false, class: cls, area } = Astro.props;
+const hid = id ? `${id}-title` : undefined;
+---
+
+<section class:list={["cc-panel", cls]} id={id} aria-labelledby={hid} style={area ? `grid-area:${area}` : undefined}>
+  <header class="cc-ph">
+    <h2 class="cc-pt" id={hid}>{title}</h2>
+    <span class="cc-ph-right">
+      <slot name="meta" />
+      {meta && <span class:list={["cc-dim", { "cc-warn": metaWarn }]}>{meta}</span>}
+      {href && <a class="cc-more" href={href}>{more}<span class="sr-only"> {title}</span><span aria-hidden="true">&nbsp;›</span></a>}
+    </span>
+  </header>
+  <div class="cc-pb"><slot /></div>
+</section>

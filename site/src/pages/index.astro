@@ -1,158 +1,114 @@
 ---
-import { getCollection, render } from "astro:content";
+// 홈 = '한눈에' 컨트롤 센터 (뉴스톡 HomeControl 을 기준으로).
+// 첫 한두 화면에서 "무슨 일이 있었고, 지금 무엇이 중요한가"만. 긴 내용(전체 브리핑·큰 차트·비교·나의 관찰·뉴스 기록)은
+// 각 칸의 '전체 ›' 로 분석 화면(analysis/)·브리핑 화면·대시보드·아카이브로 옮겼다. 아무것도 지우지 않았다.
+// 배치 (넓은 화면 12칸): ① 지표 줄 ② 오늘 점검(전체) ③ 시장 지도 5 · 관심 종목 4 · 업종 등락 3
+//                        ④ 오늘 브리핑 6 · 핵심 신호 3 · 장중 해설 3 ⑤ 헤드라인 6 · 지난 브리핑 3 · 자료 상태 3
+// 휴대폰은 중요한 순서로 한 줄씩: 점검 → 브리핑 → 관심 종목 → 지도 → 신호 → 해설 → 업종 → 헤드라인 → 지난 브리핑 → 자료 상태
+import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
-import DataStatus from "../components/DataStatus.astro";
-import MarketFocus from "../components/MarketFocus.astro";
-import PersonalWorkspace from "../components/PersonalWorkspace.astro";
-import ObservationRules from "../components/ObservationRules.astro";
-import IntelligenceRail from "../components/IntelligenceRail.astro";
-import MarketMood from "../components/MarketMood.astro";
-import IntradayTimeline from "../components/IntradayTimeline.astro";
-import StockCharts from "../components/StockCharts.astro";
-import RelativeStrength from "../components/RelativeStrength.astro";
-import MarketReplay from "../components/MarketReplay.astro";
-import EcosystemPulse from "../components/EcosystemPulse.astro";
-import UsSemiReport from "../components/UsSemiReport.astro";
-import QuoteCards from "../components/QuoteCards.astro";
-import MarketChart from "../components/MarketChart.astro";
-import NewsHeadlines from "../components/NewsHeadlines.astro";
-import NarrativeDelta from "../components/NarrativeDelta.astro";
-import EventTimeline from "../components/EventTimeline.astro";
-import NewsDelta from "../components/NewsDelta.astro";
-import BriefingArticle from "../components/BriefingArticle.astro";
-import { ArrowRight, ChevronRight } from "@lucide/astro";
+import StatBar from "../components/cc/StatBar.astro";
+import Panel from "../components/cc/Panel.astro";
+import MarketMap from "../components/cc/MarketMap.astro";
+import WatchRank from "../components/cc/WatchRank.astro";
+import SectorMovers from "../components/cc/SectorMovers.astro";
+import Signals from "../components/cc/Signals.astro";
+import BriefPanel from "../components/cc/BriefPanel.astro";
+import IntradayRead from "../components/cc/IntradayRead.astro";
+import Headlines from "../components/cc/Headlines.astro";
+import RecentBriefings from "../components/cc/RecentBriefings.astro";
+import StatusMini from "../components/cc/StatusMini.astro";
+import history from "../data/history.json";
+import sentiment from "../data/sentiment.json";
+import intraday from "../data/intraday.json";
+import news from "../data/news.json";
+import quality from "../data/quality.json";
 import { base } from "../lib/base";
+import { md, weekday, engineLabel } from "../lib/cc";
 
 const all = (await getCollection("briefings")).sort((a, b) => b.id.localeCompare(a.id));
 const latest = all[0];
-const recent = all.slice(1, 6);
+const recent = all.slice(1, 7).map((b) => ({ id: b.id, body: b.body }));
 
-let Content = null;
-if (latest) ({ Content } = await render(latest));
+const hl: any = (history as any[]).at(-1) ?? null;
+const qDates = [...new Set((hl?.quotes ?? []).filter((q: any) => !q.ticker.startsWith("^") && q.ticker !== "KRW=X").map((q: any) => q.date))].sort() as string[];
+const sx = sentiment as any;
+const secDates = [...new Set([...(sx.kr ?? []), ...(sx.us ?? [])].map((q: any) => q.date).filter(Boolean))].sort() as string[];
+const snap = ((intraday as any).snapshots ?? []).at(-1);
+const llm = (quality as any)?.llm;
+const engine = (quality as any).dateKst === latest?.id ? engineLabel(llm?.engine) : null;
+const range = (ds: string[]) => (ds.length ? (ds.length > 1 ? `${md(ds[0])}–${md(ds.at(-1))}` : md(ds[0])) : "");
 ---
 
-<Base>
-  <Hero date={latest?.id} />
+<Base strip={false}>
+  <Hero part="head" date={latest?.id} />
+  <StatBar />
 
-  <IntelligenceRail />
+  <div class="cc-grid">
+    <Hero part="checks" date={latest?.id} href={`${base}analysis/#intraday`} />
 
-  <div class="home-grid">
-    <div class="home-main">
-      <MarketFocus />
-      <IntradayTimeline />
-      <UsSemiReport />
-      <div data-density-section="optional">
-        <StockCharts />
-        <div class="stack-gap"><MarketMood part="sectors" /></div>
-      </div>
-    </div>
-    <aside class="home-rail" aria-label="시세·시장 분위기·헤드라인">
-      <QuoteCards />
-      <div data-density-section="optional" class="rail-stack">
-        <MarketMood part="gauge" />
-        <NewsHeadlines />
-      </div>
-    </aside>
+    <Panel title="오늘 브리핑" id="brief" area="brf" href={latest ? `${base}briefings/${latest.id}/` : undefined} more="전문" meta={latest ? `${md(latest.id)} (${weekday(latest.id)}) 07:00${engine ? ` · ${engine}` : ""}` : undefined}>
+      <BriefPanel id={latest?.id} body={latest?.body} />
+    </Panel>
+
+    <Panel title="관심 종목" id="watch" area="wat" href={`${base}dashboard/`} meta={`종가 · ${range(qDates)}`}>
+      <WatchRank />
+    </Panel>
+
+    <Panel title="시장 지도" id="map" area="map" class="cc-map" href={`${base}dashboard/#sectors`} meta={`관심 종목·업종 · ${range([...qDates, ...secDates].sort())}`}>
+      <MarketMap />
+    </Panel>
+
+    <Panel title="핵심 신호" id="signals" area="sig" href={`${base}analysis/#focus`} meta={snap ? `${snap.label} ${snap.time}` : undefined}>
+      <Signals />
+    </Panel>
+
+    <Panel title="장중 해설" id="read" area="red" href={`${base}analysis/#intraday`}>
+      <IntradayRead />
+    </Panel>
+
+    <Panel title="업종 등락" id="movers" area="mov" href={`${base}dashboard/#sectors`} meta="섹터 ETF">
+      <SectorMovers />
+    </Panel>
+
+    <Panel title="헤드라인" id="news" area="nws" href={`${base}analysis/#news`} meta={(news as any).asOf ? `${md((news as any).asOf)} 수집 · Google News` : undefined}>
+      <Headlines />
+    </Panel>
+
+    <Panel title="지난 브리핑" id="recent" area="rec" href={`${base}archive/`} meta={`${all.length}건`}>
+      <RecentBriefings list={recent} />
+    </Panel>
+
+    <Panel title="자료 상태" id="status" area="sts" href={`${base}analysis/#data-status`}>
+      <StatusMini />
+    </Panel>
   </div>
 
-  <div data-density-section="optional">
-    <h2 class="eyebrow">비교 <small>같은 시작점 100 기준</small></h2>
-    <div class="pair pair-wide">
-      <RelativeStrength />
-      <EcosystemPulse />
-    </div>
-    <div class="pair">
-      <MarketReplay />
-      <MarketChart />
-    </div>
-  </div>
-
-  <h2 class="eyebrow">나의 관찰 <small>이 브라우저에만 저장</small></h2>
-  <PersonalWorkspace />
-  <ObservationRules />
-
-  <div data-density-section="optional">
-    <h2 class="eyebrow" id="news">뉴스 기록</h2>
-    <div class="pair">
-      <NewsDelta />
-      <NarrativeDelta />
-    </div>
-    <EventTimeline />
-  </div>
-
-  <div id="briefing">
-    <h2 class="eyebrow">오늘의 브리핑</h2>
-  {latest ? (
-    <BriefingArticle>
-      <Content />
-    </BriefingArticle>
-  ) : (
-    <div class="card empty">
-      <p><strong>아직 브리핑이 없습니다</strong></p>
-      <p class="empty-sub">첫 워크플로 실행 후 아침 브리핑이 여기에 채워집니다.</p>
-    </div>
-  )}
-  </div>
-
-  <div data-density-section="optional">
-  {recent.length > 0 && (
-    <section class="recent">
-      <h2 class="eyebrow">지난 브리핑</h2>
-      <div class="list card">
-        {recent.map((b) => (
-          <a class="item" href={`${base}briefings/${b.id}/`}>
-            <span>{b.id}</span>
-            <ChevronRight size={16} class="go" aria-hidden="true" />
-          </a>
-        ))}
-      </div>
-      <a class="more text-link" href={`${base}archive/`}>전체 아카이브 <ArrowRight size={16} aria-hidden="true" /></a>
-    </section>
-  )}
-  </div>
-
-  <DataStatus />
+  <nav class="cc-more-row" aria-label="자세히 보기">
+    <a href={`${base}analysis/`}>분석 화면<small>장중 점검 전체 · 차트 · 비교 · 나의 관찰 · 뉴스 기록</small></a>
+    <a href={`${base}dashboard/`}>대시보드<small>지수·관심 종목 표 · 업종 히트맵 · 지수 추이</small></a>
+    {latest && <a href={`${base}briefings/${latest.id}/`}>오늘 브리핑 전문<small>{md(latest.id)} 07:00 · 목차와 기사 근거</small></a>}
+  </nav>
 </Base>
 
 <style>
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 24px; align-items: start; }
-  .home-rail { display: grid; gap: 16px; margin-top: 16px; }
-  @media (min-width: 1080px) {
-    .home-grid { grid-template-columns: minmax(0, 1fr) 340px; }
-    .home-rail { margin-top: 24px; }
-  }
-  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-  .pair + .pair { margin-top: 16px; }
-  @media (min-width: 1080px) {
-    .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .pair-wide { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-  }
-  .rail-stack { display: grid; gap: 16px; }
-  .stack-gap { margin-top: 16px; }
-
-  .list { display: grid; overflow: hidden; }
-  .item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 52px;
-    padding: 0 var(--pad);
-    border-top: 1px solid var(--border-soft);
-    text-decoration: none;
+  .cc-more-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .cc-more-row a {
+    display: grid;
+    gap: 1px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
     color: var(--text);
-    font-size: 15px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    transition: background-color 0.15s;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
   }
-  .item:first-child { border-top: 0; }
-  .item:hover { background: var(--card-hover); }
-  .item :global(.go) { color: var(--muted); }
-  .more { min-height: 44px; margin-top: 4px; }
-  .empty { padding: var(--pad); }
-  /* 홈에선 브리핑 목차가 페이지 바로가기 막대 아래에 붙는다 */
-  #briefing :global(.toc) { top: calc(var(--topbar-h, 57px) + 49px); }
-  .empty p { margin: 0 0 4px; }
-  .empty-sub { color: var(--sub); font-size: 14px; }
+  .cc-more-row a::after { content: none; }
+  .cc-more-row a:hover { background: var(--card-hover); }
+  .cc-more-row small { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+  @media (max-width: 760px) { .cc-more-row { grid-template-columns: minmax(0, 1fr); } }
 </style>

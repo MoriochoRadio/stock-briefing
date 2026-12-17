@@ -1,0 +1,59 @@
+---
+// 업종 등락 상위 — 뉴스톡 '등락' 칸처럼 오른 · 내린을 나눠 위에서부터. 막대 길이 = 등락 폭.
+// 재료: sentiment.json 의 한국·미국 섹터 ETF (종가 기준일은 시장마다 다를 수 있어 줄 끝에 표기).
+import sentiment from "../../data/sentiment.json";
+import { pct, md } from "../../lib/cc";
+
+const N = 5;
+const sx = sentiment as any;
+const all = [
+  ...(sx.kr ?? []).map((q: any) => ({ ...q, mk: "한" })),
+  ...(sx.us ?? []).map((q: any) => ({ ...q, mk: "미" })),
+].filter((q: any) => Number.isFinite(q.change_pct));
+const maxAbs = Math.max(0.5, ...all.map((q: any) => Math.abs(q.change_pct)));
+const gainers = all.filter((q) => q.change_pct > 0).sort((a, b) => b.change_pct - a.change_pct).slice(0, N);
+const losers = all.filter((q) => q.change_pct < 0).sort((a, b) => a.change_pct - b.change_pct).slice(0, N);
+const flat = all.length - all.filter((q) => q.change_pct !== 0).length;
+const rows = (list: any[], t: string) => list.map((q) => ({ ...q, t, w: (Math.abs(q.change_pct) / maxAbs) * 100 }));
+---
+
+{all.length === 0 ? (
+  <p class="cc-empty">섹터 시세가 아직 없어요.</p>
+) : (
+  <div class="sm">
+    {[
+      { cap: "오른 업종", list: rows(gainers, "up"), empty: "오른 업종이 없어요" },
+      { cap: "내린 업종", list: rows(losers, "down"), empty: "내린 업종이 없어요" },
+    ].map((sec) => (
+      <div class="sm-sec">
+        <p class="cc-sub"><span>{sec.cap}</span><span>{sec.list.length ? `상위 ${sec.list.length}` : ""}</span></p>
+        {sec.list.length === 0 ? (
+          <p class="cc-empty sm-empty">{sec.empty}</p>
+        ) : (
+          <ul class="sm-list">
+            {sec.list.map((q) => (
+              <li class="cc-row sm-row" title={`${q.name} (${q.mk === "한" ? "한국" : "미국"} 섹터 ETF) ${q.date} 종가`}>
+                <span class="sm-mk" aria-label={q.mk === "한" ? "한국" : "미국"}>{q.mk}</span>
+                <span class="cc-name">{q.name}</span>
+                <span class="cc-bar" aria-hidden="true"><i class={q.t} style={`width:${q.w.toFixed(1)}%`}></i></span>
+                <span class={`num cc-rate ${q.t}`}>{pct(q.change_pct)}</span>
+                <span class="num sm-d">{md(q.date)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ))}
+    {flat > 0 && <p class="sm-flat">보합 {flat}개</p>}
+  </div>
+)}
+
+<style>
+  .sm-sec + .sm-sec { margin-top: 2px; }
+  .sm-list { margin: 0; padding: 0; list-style: none; }
+  .sm-row { grid-template-columns: 18px minmax(0, 1fr) 44px 54px 32px; }
+  .sm-mk { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted); font-size: 10.5px; font-weight: 700; line-height: 1; }
+  .sm-d { color: var(--muted); font-size: 11px; text-align: right; }
+  .sm-empty { margin: 4px 0 8px; }
+  .sm-flat { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
+</style>

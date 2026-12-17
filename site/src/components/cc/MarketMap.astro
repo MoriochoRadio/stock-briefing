@@ -1,0 +1,233 @@
+---
+// 시장 지도 — 뉴스톡 CapMap(전문가 지도)의 방식: 묶음 띠 + 각진 칸 + 칸 사이 1px, 색 = 등락률(진할수록 크게).
+// 이 사이트엔 시가총액 자료가 없어서 칸 크기는 '관심 종목 2 · 업종 1'로 고정한다(크기 = 시장 규모가 아님, 범례에 밝힘).
+// 배치는 빌드 때 세 가지 화면 비율로 미리 계산해 두고, 지도 칸의 실제 폭(컨테이너 쿼리)에 맞는 배치를 쓴다.
+import history from "../../data/history.json";
+import sentiment from "../../data/sentiment.json";
+import { tvSymbol } from "../../lib/tv";
+import { kindOf } from "../../lib/groups";
+import { squarify, capHeat, pct, md, textEm } from "../../lib/cc";
+
+const latest: any = (history as any[]).at(-1) ?? null;
+const isKr = (t: string) => /\.(KS|KQ)$/.test(t);
+type Item = { name: string; ticker: string; chg: number; date: string; lag: boolean; expected?: string; w: number; tv: string | null };
+const stocks = (latest?.quotes ?? []).filter((q: any) => kindOf(q.ticker) === "stock" && Number.isFinite(q.change_pct));
+const asItem = (q: any, w: number): Item => ({
+  name: q.name, ticker: q.ticker, chg: q.change_pct, date: q.date ?? latest?.date ?? "", lag: Boolean(q.lagging), expected: q.expected_date, w, tv: tvSymbol(q.ticker),
+});
+const sx = sentiment as any;
+const groups0 = [
+  { key: "krw", name: "한국 관심", items: stocks.filter((q: any) => isKr(q.ticker)).map((q: any) => asItem(q, 2)) },
+  { key: "usw", name: "미국 관심", items: stocks.filter((q: any) => !isKr(q.ticker)).map((q: any) => asItem(q, 2)) },
+  { key: "krs", name: "한국 업종", items: (sx.kr ?? []).filter((q: any) => Number.isFinite(q.change_pct)).map((q: any) => asItem(q, 1)) },
+  { key: "uss", name: "미국 업종", items: (sx.us ?? []).filter((q: any) => Number.isFinite(q.change_pct)).map((q: any) => asItem(q, 1)) },
+]
+  .filter((g) => g.items.length)
+  .map((g) => {
+    const items = [...g.items].sort((a, b) => b.chg - a.chg);
+    const dates = [...new Set(items.map((x) => x.date).filter(Boolean))].sort();
+    const lag = items.some((x) => x.lag);
+    const avg = items.reduce((s, x) => s + x.chg, 0) / items.length;
+    return { ...g, items, weight: items.reduce((s, x) => s + x.w, 0), when: dates.map(md).join("·"), lag, avg };
+  })
+  .sort((a, b) => b.weight - a.weight);
+
+// 세 가지 배치: a = 넓은 화면 한 칸(약 5/12), b = 태블릿 전체 폭, c = 휴대폰
+const LAYOUTS = { a: [520, 372], b: [940, 380], c: [340, 470] } as const;
+const HEAD = 17;
+type L = keyof typeof LAYOUTS;
+const round = (n: number) => +n.toFixed(3);
+
+function labelFor(name: string, rate: string, tw: number, th: number) {
+  const len = Math.max(2, textEm(name));
+  let f = Math.round(Math.max(11, Math.min(14, Math.sqrt(tw * th) / 7)));
+  while (f > 9 && len * f > tw - 5) f -= 1;
+  let n = len * f <= tw - 5 && th >= f * 1.25 + 2;
+  let wrap = false;
+  if (!n) {
+    const wf = Math.floor(Math.min(12, ((tw - 6) * 1.9) / len));
+    if (wf >= 10 && th >= wf * 2.5 + 4) { f = wf; n = true; wrap = true; }
+  }
+  let rf = Math.max(10, Math.round(f * 0.9));
+  while (rf > 9 && rate.length * rf * 0.6 + 4 > tw) rf -= 1;
+  const lines = n ? (wrap ? 2 : 1) : 0;
+  const r = th >= lines * f * 1.22 + rf * 1.25 + 4 && rate.length * rf * 0.6 + 4 <= tw;
+  return { f, rf, n, r, wrap };
+}
+
+const layoutVars: Record<string, string[]> = {};
+const groupVars: string[] = groupGroups();
+function groupGroups() {
+  const out = groups0.map(() => "");
+  (Object.keys(LAYOUTS) as L[]).forEach((L) => {
+    const [W, H] = LAYOUTS[L];
+    const rects = squarify(groups0.map((g) => g.weight), W, H);
+    rects.forEach((r) => {
+      const g = groups0[r.i];
+      const head = r.h >= HEAD + 30 && r.w >= 60;
+      out[r.i] += `--${L}x:${round((r.x / W) * 100)}%;--${L}y:${round((r.y / H) * 100)}%;--${L}w:${round((r.w / W) * 100)}%;--${L}h:${round((r.h / H) * 100)}%;--${L}hd:${head ? "flex" : "none"};--${L}top:${head ? HEAD : 0}px;`;
+      const innerW = r.w - 2;
+      const innerH = r.h - 2 - (head ? HEAD : 0);
+      const tiles = squarify(g.items.map((x) => x.w), innerW, innerH);
+      tiles.forEach((t) => {
+        const key = `${g.key}:${t.i}`;
+        const it = g.items[t.i];
+        const lab = labelFor(it.name, pct(it.chg), t.w - 1, t.h - 1);
+        (layoutVars[key] ??= []).push(
+          `--${L}x:${round((t.x / innerW) * 100)}%;--${L}y:${round((t.y / innerH) * 100)}%;--${L}w:${round((t.w / innerW) * 100)}%;--${L}h:${round((t.h / innerH) * 100)}%;` +
+          `--${L}f:${lab.f}px;--${L}rf:${lab.rf}px;--${L}n:${lab.n ? "block" : "none"};--${L}r:${lab.r ? "block" : "none"};--${L}ws:${lab.wrap ? "normal" : "nowrap"};`,
+        );
+      });
+    });
+  });
+  return out;
+}
+const dates = [...new Set(groups0.flatMap((g) => g.items.map((x) => x.date)).filter(Boolean))].sort();
+const SCALE = [-5, -3, -1, 0, 1, 3, 5];
+---
+
+{groups0.length > 0 ? (
+  <div class="cmap-box">
+    <div class="cmap" role="group" aria-label="시장 지도: 관심 종목과 업종 등락">
+      {groups0.map((g, gi) => (
+        <section class="cm-g" style={groupVars[gi]} aria-label={`${g.name} ${g.when} 종가, 평균 ${pct(g.avg)}`}>
+          <h3 class="cm-head" aria-hidden="true">
+            <span class="cm-hn">{g.name}</span>
+            <span class={`cm-hr ${g.avg > 0.05 ? "up" : g.avg < -0.05 ? "down" : ""}`}>{pct(g.avg)}</span>
+            <span class:list={["cm-hd", { lag: g.lag }]}>{g.when}{g.lag && " 지연"}</span>
+          </h3>
+          <ul class="cm-tiles">
+            {g.items.map((it, i) => {
+              const h = capHeat(it.chg);
+              const label = `${it.name} ${pct(it.chg)}, ${it.date} 종가${it.lag ? ` (최신 ${it.expected ?? ""} 세션 미수신)` : ""}`;
+              const style = `${(layoutVars[`${g.key}:${i}`] ?? []).join("")}--heat:${h.heat}%;`;
+              const cls = ["cm-t", `cm-${h.cls}`, { "cm-strong": h.strong, "cm-deep": h.deep }];
+              const inner = (
+                <>
+                  <span class="cm-nm">{it.name}</span>
+                  <span class="cm-rt">{pct(it.chg)}</span>
+                </>
+              );
+              return (
+                <li style={style}>
+                  {it.tv ? (
+                    <button type="button" class:list={cls} data-tv={it.tv} data-name={it.name} aria-label={`${label} — 실시간 차트 열기`} title={label}>{inner}</button>
+                  ) : (
+                    <span class:list={cls} role="img" aria-label={label} title={label}>{inner}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <div class="cm-legend">
+      <span class="cm-scale" aria-hidden="true">
+        <span class="num">−5%</span>
+        {SCALE.map((v) => { const h = capHeat(v); return <i class={`cm-${h.cls}`} style={`--heat:${h.heat}%`}></i>; })}
+        <span class="num">+5%</span>
+      </span>
+      <span>크기: 관심 종목 2 · 업종 1 (시가총액 아님) · 색: 전일 대비 등락</span>
+    </div>
+  </div>
+) : (
+  <p class="cc-empty">아직 수집된 시세가 없어요. 첫 수집 뒤 지도가 채워져요.</p>
+)}
+
+<style>
+  .cmap-box { container-type: inline-size; container-name: cmap; }
+  .cmap { position: relative; height: 372px; overflow: hidden; background: var(--border); }
+  .cm-g {
+    position: absolute;
+    left: var(--ax); top: var(--ay);
+    width: calc(var(--aw) - 2px); height: calc(var(--ah) - 2px);
+    display: flex; flex-direction: column;
+    background: var(--card);
+  }
+  .cm-head {
+    display: var(--ahd);
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 17px;
+    margin: 0;
+    padding: 0 4px;
+    background: var(--bg-soft);
+    color: var(--sub);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 17px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .cm-hn { overflow: hidden; text-overflow: ellipsis; }
+  .cm-hr { font-weight: 700; }
+  .cm-hd { margin-left: auto; color: var(--muted); font-weight: 500; }
+  .cm-hd.lag { color: var(--warn); }
+  .cm-tiles { position: relative; flex: 1; margin: 0; padding: 0; list-style: none; }
+  .cm-tiles > li {
+    position: absolute;
+    left: var(--ax); top: var(--ay);
+    width: var(--aw); height: var(--ah);
+    padding: 0 1px 1px 0;
+    box-sizing: border-box;
+  }
+  .cm-t {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    width: 100%; height: 100%;
+    margin: 0; padding: 2px; border: 0; border-radius: 0;
+    background: color-mix(in srgb, var(--muted) 14%, var(--card));
+    color: var(--text);
+    font: inherit;
+    text-align: center;
+    overflow: hidden;
+  }
+  button.cm-t { cursor: pointer; }
+  .cm-t:hover, .cm-t:focus-visible { outline: 1px solid var(--text); outline-offset: -1px; }
+  .cm-up { background: color-mix(in srgb, var(--map-up) var(--heat), var(--card)); }
+  .cm-down { background: color-mix(in srgb, var(--map-down) var(--heat), var(--card)); }
+  .cm-nm {
+    display: var(--an);
+    max-width: 100%;
+    font-size: var(--af);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    white-space: var(--aws);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .cm-rt { display: var(--ar); font-size: var(--arf); font-weight: 600; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cm-up .cm-rt { color: var(--map-rate-up); }
+  .cm-down .cm-rt { color: var(--map-rate-down); }
+  .cm-strong .cm-rt { color: var(--text); }
+  .cm-deep, .cm-deep .cm-nm, .cm-deep .cm-rt { color: var(--map-deep-ink); }
+
+  /* 태블릿 전체 폭 */
+  @container cmap (min-width: 760px) {
+    .cmap { height: 380px; }
+    .cm-g { left: var(--bx); top: var(--by); width: calc(var(--bw) - 2px); height: calc(var(--bh) - 2px); }
+    .cm-head { display: var(--bhd); }
+    .cm-tiles > li { left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); }
+    .cm-nm { display: var(--bn); font-size: var(--bf); white-space: var(--bws); }
+    .cm-rt { display: var(--br); font-size: var(--brf); }
+  }
+  /* 휴대폰 */
+  @container cmap (max-width: 459px) {
+    .cmap { height: 470px; }
+    .cm-g { left: var(--cx); top: var(--cy); width: calc(var(--cw) - 2px); height: calc(var(--ch) - 2px); }
+    .cm-head { display: var(--chd); }
+    .cm-tiles > li { left: var(--cx); top: var(--cy); width: var(--cw); height: var(--ch); }
+    .cm-nm { display: var(--cn); font-size: var(--cf); white-space: var(--cws); }
+    .cm-rt { display: var(--cr); font-size: var(--crf); }
+  }
+
+  .cm-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11.5px; }
+  .cm-scale { display: inline-flex; align-items: center; gap: 1px; }
+  .cm-scale .num { margin: 0 4px; }
+  .cm-scale i { display: block; width: 14px; height: 8px; background: color-mix(in srgb, var(--muted) 14%, var(--card)); }
+  .cm-scale i.cm-up { background: color-mix(in srgb, var(--map-up) var(--heat), var(--card)); }
+  .cm-scale i.cm-down { background: color-mix(in srgb, var(--map-down) var(--heat), var(--card)); }
+</style>

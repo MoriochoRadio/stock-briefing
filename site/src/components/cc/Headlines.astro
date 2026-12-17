@@ -1,0 +1,48 @@
+---
+// 헤드라인 — 뉴스톡 '주요 소식' 작게 보기처럼 한 줄씩: 분류 · 제목 · 언론사 · 시각(KST).
+import news from "../../data/news.json";
+
+const items = ((news as any).items ?? []) as any[];
+const asOf = (news as any).asOf as string | undefined;
+function when(pub: string) {
+  const t = Date.parse(pub);
+  if (!Number.isFinite(t)) return "";
+  const k = new Date(t + 9 * 36e5);
+  const day = k.toISOString().slice(0, 10);
+  const hm = k.toISOString().slice(11, 16);
+  return day === asOf ? hm : `${day.slice(5).replace("-", ".")} ${hm}`;
+}
+---
+
+{items.length === 0 ? (
+  <p class="cc-empty">최근 72시간 안에 수집된 헤드라인이 없어요. 다음 수집(07:00) 때 다시 채워져요.</p>
+) : (
+  <ul class="hl">
+    {items.map((n) => (
+      <li>
+        <a class="cc-row hl-row" href={n.link} target="_blank" rel="noopener noreferrer">
+          <span class="hl-cat">{n.cat}</span>
+          <span class="hl-title">{n.title}</span>
+          <span class="hl-meta">{n.source}<span class="num">{when(n.pub)}</span></span>
+          <span class="sr-only">(새 창)</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .hl { margin: 0; padding: 0; list-style: none; }
+  .hl li:last-child .cc-row { border-bottom: 0; }
+  .hl-row { grid-template-columns: 76px minmax(0, 1fr) auto; }
+  .hl-cat { overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+  .hl-title { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+  a.hl-row:hover .hl-title { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+  .hl-meta { display: inline-flex; gap: 6px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  @media (max-width: 760px) {
+    .hl-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 0; padding: 6px 0; }
+    .hl-title { grid-column: 1 / -1; grid-row: 1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .hl-cat { grid-row: 2; }
+    .hl-meta { grid-row: 2; }
+  }
+</style>

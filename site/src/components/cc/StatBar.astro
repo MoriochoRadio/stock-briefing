@@ -1,0 +1,125 @@
+---
+// 맨 위 지표 줄 (뉴스톡 '한눈에' StatBar): 작은 이름 + 굵은 고정폭 숫자, 칸마다 얇은 세로선.
+// 지수·환율은 history 최신 종가. 오늘 한국장 점검(intraday)이 더 새 값이면 코스피·원/달러는 그 값(관측 시각 표기).
+// 기준일은 '오늘'과 다를 때만 값 옆에 붙인다.
+import history from "../../data/history.json";
+import sentiment from "../../data/sentiment.json";
+import intraday from "../../data/intraday.json";
+import { tvSymbol } from "../../lib/tv";
+import { fmtNum } from "../../lib/market";
+import { pct, tone, md } from "../../lib/cc";
+
+const latest: any = (history as any[]).at(-1) ?? null;
+const id = intraday as any;
+const hq = (t: string) => latest?.quotes?.find((x: any) => x.ticker === t && Number.isFinite(x.change_pct));
+const today = [latest?.date, id?.date].filter(Boolean).sort().at(-1) ?? "";
+const idTime = id?.updated_kst?.slice(11) ?? "";
+
+type Cell = { label: string; close: number; change: number; when: string; lag: boolean; tv: string | null; full: string };
+function cell(t: string, label: string, live?: { close: number; change_pct: number } | null): Cell | null {
+  const h = hq(t);
+  if (live && Number.isFinite(live.change_pct) && id?.date && (!h || id.date >= (h.date ?? ""))) {
+    return { label, close: live.close, change: live.change_pct, when: id.date === today ? idTime : `${md(id.date)} ${idTime}`, lag: false, tv: tvSymbol(t), full: `${id.date} ${idTime} 관측` };
+  }
+  if (!h) return null;
+  const d = h.date ?? latest.date;
+  return { label, close: h.close, change: h.change_pct, when: d === today ? "" : md(d), lag: Boolean(h.lagging), tv: tvSymbol(t), full: `${d} 종가${h.lagging ? ` (최신 ${h.expected_date} 세션 미수신)` : ""}` };
+}
+const cells = [
+  cell("^KS11", "코스피", id?.market?.kospi),
+  cell("^IXIC", "나스닥"),
+  cell("^GSPC", "S&P 500"),
+  cell("KRW=X", "원/달러", id?.market?.krw),
+].filter(Boolean) as Cell[];
+
+const fng = (sentiment as any)?.fng ?? null;
+const fngTone = fng ? (fng.rating.includes("fear") ? "down" : fng.rating.includes("greed") ? "up" : "flat") : "flat";
+const secs = [...((sentiment as any).kr ?? []), ...((sentiment as any).us ?? [])].filter((q: any) => Number.isFinite(q.change_pct));
+const ups = secs.filter((q: any) => q.change_pct > 0).length;
+const downs = secs.filter((q: any) => q.change_pct < 0).length;
+const flats = secs.length - ups - downs;
+const secDates = [...new Set(secs.map((q: any) => q.date).filter(Boolean))].sort() as string[];
+const secWhen = secDates.length ? secDates.map(md).join("·") : "";
+const w = (n: number) => (secs.length ? (n / secs.length) * 100 : 0).toFixed(1);
+---
+
+<div class="cc-stat" role="group" aria-label="오늘 지표">
+  <ul class="cc-stat-list">
+    {cells.map((c) => (
+      <li>
+        {c.tv ? (
+          <button type="button" class="cc-s" data-tv={c.tv} data-name={c.label} title={`${c.full} · 누르면 실시간 차트`}>
+            <i>{c.label}</i><b>{fmtNum(Math.round(c.close * 100) / 100)}</b><b class={tone(c.change)}>{pct(c.change)}</b>{c.when && <em class:list={{ lag: c.lag }}>{c.when}</em>}
+            <span class="sr-only">, {c.full}</span>
+          </button>
+        ) : (
+          <span class="cc-s" title={c.full}>
+            <i>{c.label}</i><b>{fmtNum(Math.round(c.close * 100) / 100)}</b><b class={tone(c.change)}>{pct(c.change)}</b>{c.when && <em class:list={{ lag: c.lag }}>{c.when}</em>}
+            <span class="sr-only">, {c.full}</span>
+          </span>
+        )}
+      </li>
+    ))}
+    {fng && (
+      <li><span class="cc-s" title="CNN Fear & Greed (미국 투자심리)"><i>공포·탐욕</i><b>{fng.score}</b><b class={fngTone}>{fng.label}</b></span></li>
+    )}
+    {secs.length > 0 && (
+      <li>
+        <span class="cc-s" title={`섹터 ETF ${secs.length}개 · ${secDates.join(", ")} 종가`}>
+          <i>업종</i>
+          <span class="cc-breadth" aria-hidden="true"><em class="up" style={`width:${w(ups)}%`}></em><em class="flat" style={`width:${w(flats)}%`}></em><em class="down" style={`width:${w(downs)}%`}></em></span>
+          <b class="up">▲{ups}</b><b class="down">▼{downs}</b>
+          <span class="sr-only">, 섹터 ETF {secs.length}개 중 상승 {ups} 하락 {downs}</span>
+        </span>
+      </li>
+    )}
+  </ul>
+</div>
+
+<style>
+  .cc-stat {
+    position: relative;
+    margin: 0 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cc-stat::-webkit-scrollbar { display: none; }
+  .cc-stat-list { display: flex; flex-wrap: wrap; align-items: stretch; margin: 0; padding: 0; list-style: none; }
+  .cc-stat-list > li { position: relative; display: flex; margin-top: -1px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
+  .cc-s {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  button.cc-s { cursor: pointer; }
+  button.cc-s:hover { background: var(--card-hover); }
+  button.cc-s:focus-visible { outline-offset: -2px; }
+  .cc-s i { font-style: normal; color: var(--muted); font-size: 12px; }
+  .cc-s b { font-weight: 700; }
+  .cc-s b.flat { color: var(--text); }
+  .cc-s em { font-style: normal; color: var(--muted); font-size: 11.5px; }
+  .cc-s em.lag { color: var(--warn); }
+  .cc-breadth { display: inline-flex; width: 56px; height: 6px; overflow: hidden; background: var(--bg-soft); }
+  .cc-breadth em { display: block; height: 100%; }
+  .cc-breadth .up { background: var(--up); }
+  .cc-breadth .down { background: var(--down); }
+  .cc-breadth .flat { background: color-mix(in srgb, var(--text) 25%, transparent); }
+
+  /* 휴대폰: 한 줄 가로 스크롤 + 누르는 칸 44px */
+  @media (max-width: 760px) {
+    .cc-stat { margin: 0 -12px 8px; border-left: 0; border-right: 0; border-radius: 0; }
+    .cc-stat-list { flex-wrap: nowrap; width: max-content; }
+    .cc-s { min-height: 44px; }
+  }
+</style>

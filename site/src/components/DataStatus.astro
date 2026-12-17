@@ -52,7 +52,7 @@ const StateIcon = isDelayed || hasPartial || lagging.length ? ShieldAlert : Badg
 const pct = (value) => Number.isFinite(value) ? `${Number(value).toFixed(value % 1 ? 1 : 0)}%` : "–";
 ---
 
-<section class:list={["data-status", "card", { caution: isDelayed || hasPartial || lagging.length > 0 }]} aria-labelledby="data-status-title">
+<section id="data-status" class:list={["data-status", "card", { caution: isDelayed || hasPartial || lagging.length > 0 }]} aria-labelledby="data-status-title">
   <header class="panel-head">
     <h2 id="data-status-title">자료 상태</h2>
     <span class:list={["state", { caution: isDelayed || hasPartial || lagging.length > 0 }]}><StateIcon size={16} aria-hidden="true" /> {state}</span>
@@ -92,20 +92,20 @@ const pct = (value) => Number.isFinite(value) ? `${Number(value).toFixed(value %
 </section>
 
 <style>
-  .data-status { margin: 56px 0 0; padding: var(--pad); }
-  .state { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 14px; font-weight: 500; }
+  .data-status { margin: 28px 0 0; padding: var(--pad); }
+  .state { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 13px; font-weight: 600; }
   .state.caution { color: var(--warn); }
-  .status-desc { margin: 0 0 4px; color: var(--sub); font-size: 14px; }
+  .status-desc { margin: 0 0 4px; color: var(--sub); font-size: 13px; }
   .status-desc b { color: var(--text); font-weight: 600; }
   .lag-note { color: var(--warn); }
-  .status-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }
+  .status-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
   .metric { min-width: 0; }
   .metric dt { color: var(--sub); font-size: 13px; }
-  .metric dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+  .metric dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; }
   .metric small { color: var(--muted); font-size: 12px; }
-  details { margin-top: 16px; }
-  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); font-size: 14px; font-weight: 500; cursor: pointer; }
+  details { margin-top: 8px; }
+  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); font-size: 13px; font-weight: 500; cursor: pointer; }
   summary:hover { color: var(--text); }
-  details p { max-width: 72ch; margin: 4px 0 8px; color: var(--sub); font-size: 14px; line-height: 1.6; }
+  details p { max-width: 72ch; margin: 4px 0 8px; color: var(--sub); font-size: 13px; line-height: 1.6; }
   @media (max-width: 640px) { .status-grid { grid-template-columns: 1fr 1fr; } }
 </style>
