@@ -165,41 +165,41 @@ const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 </script>
 
 <style>
-  .focus-shell { margin: 24px 0 0; padding: var(--pad); }
+  .focus-shell { margin: 8px 0 0; padding: var(--pad); }
   .focus-actions { display: flex; align-items: center; gap: 12px; }
   .focus-grid { display: grid; grid-template-columns: 1fr 1fr; }
-  .focus-card { min-width: 0; padding: 0 24px 0 0; }
-  .focus-card + .focus-card { padding: 0 0 0 24px; border-left: 1px solid var(--border); }
+  .focus-card { min-width: 0; padding: 0 16px 0 0; }
+  .focus-card + .focus-card { padding: 0 0 0 16px; border-left: 1px solid var(--border); }
   .focus-card[hidden] { display: none; }
   .focus-card[hidden] + .focus-card, .focus-grid > .focus-card:only-child { padding-left: 0; border-left: 0; }
   .focus-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .focus-card-top h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .focus-card-top h3 { margin: 0; font-size: 14px; font-weight: 700; }
   .pin { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -12px -10px 0; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; cursor: pointer; }
   .pin:hover { color: var(--text); background: var(--bg-soft); }
   .pin.is-pinned { color: var(--warn); }
   .pin.is-pinned :global(svg) { fill: currentColor; }
-  .focus-quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 12px; }
-  .fq-price { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
-  .fq-price small { margin-left: 2px; font-size: 16px; font-weight: 500; color: var(--sub); }
-  .fq-chg { font-size: 16px; font-weight: 600; }
-  .focus-signal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 16px; color: var(--sub); font-size: 14px; }
-  .sig { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .focus-quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; }
+  .fq-price { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+  .fq-price small { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--sub); }
+  .fq-chg { font-size: 14px; font-weight: 700; }
+  .focus-signal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 10px; color: var(--sub); font-size: 12.5px; }
+  .sig { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
   .sig::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
   .sig.up::before { background: var(--up); } .sig.down::before { background: var(--down); } .sig.caution::before { background: var(--warn); }
   .focus-metrics, .compass-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
   .focus-metrics div, .compass-metrics div { min-width: 0; }
   .focus-metrics dt, .compass-metrics dt { color: var(--muted); font-size: 12px; }
-  .focus-metrics dd, .compass-metrics dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
+  .focus-metrics dd, .compass-metrics dd { margin: 1px 0 0; font-size: 13px; font-weight: 700; }
   .focus-metrics dd.flat, .compass-metrics dd.flat { color: var(--text); }
-  .compass { margin: 24px calc(var(--pad) * -1) 0; padding: 20px var(--pad) 0; border-top: 1px solid var(--border); }
+  .compass { margin: 14px calc(var(--pad) * -1) 0; padding: 12px var(--pad) 0; border-top: 1px solid var(--border); }
   .compass[hidden] { display: none; }
-  .compass-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; color: var(--sub); font-size: 14px; }
-  .compass-title > b:first-child { color: var(--text); font-size: 15px; font-weight: 600; }
+  .compass-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; color: var(--sub); font-size: 12.5px; }
+  .compass-title > b:first-child { color: var(--text); font-size: 13px; font-weight: 700; }
   .focus-shell .panel-note .text-link { margin-left: 4px; font-size: 13px; }
   @media (max-width: 760px) {
     .focus-grid { grid-template-columns: 1fr; }
     .focus-card { padding: 0; }
-    .focus-card + .focus-card { margin-top: 20px; padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+    .focus-card + .focus-card { margin-top: 12px; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); }
     .focus-card[hidden] + .focus-card { margin-top: 0; padding-top: 0; border-top: 0; }
   }
   @media (max-width: 460px) {

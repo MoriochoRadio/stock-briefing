@@ -104,8 +104,8 @@ const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 56px;
-    padding: 8px var(--pad);
+    min-height: 44px;
+    padding: 4px var(--pad);
     border: 0;
     background: transparent;
     color: var(--text);
@@ -115,12 +115,12 @@ const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
   button.wrow:hover { background: var(--card-hover); }
   button.wrow:focus-visible { outline-offset: -2px; }
   .w-id { display: grid; min-width: 0; }
-  .w-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .w-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .w-sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .w-sub.lag { color: var(--warn); }
   .w-spark { display: block; width: 56px; height: 24px; }
   .w-num { display: grid; justify-items: end; }
-  .w-close { font-size: 15px; font-weight: 600; }
-  .w-chg { font-size: 13px; font-weight: 500; }
+  .w-close { font-size: 13px; font-weight: 700; }
+  .w-chg { font-size: 12px; font-weight: 600; }
   .watch .panel-note { margin: 12px 0 0; padding: 0 var(--pad); }
 </style>

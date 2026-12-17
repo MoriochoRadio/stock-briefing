@@ -158,7 +158,7 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
   .replay-stat { min-width: 0; }
   .replay-stat span { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
   .replay-stat span::before { content: ""; width: 10px; height: 2px; border-radius: 1px; background: var(--group); }
-  .replay-stat strong { display: block; margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .replay-stat strong { display: block; margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
   .replay-stat small { display: block; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .replay-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
   .replay-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -169,7 +169,7 @@ const leader = [...initial.groups].filter((group: any) => group.gain !== null).s
   .replay .panel-note b { white-space: nowrap; }
   @media (max-width: 620px) {
     .replay-stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    .replay-stat strong { font-size: 18px; }
+    .replay-stat strong { font-size: 15px; }
     .replay-chart { height: 240px; }
   }
 </style>

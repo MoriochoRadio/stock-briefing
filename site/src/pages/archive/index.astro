@@ -82,26 +82,29 @@ function calendar(month: string) {
 </Base>
 
 <style>
-  .page-head { margin: 32px 0 24px; }
-  .page-head h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.3; }
-  .page-head p { margin: 6px 0 0; color: var(--sub); font-size: 15px; }
-  .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .page-head { margin: 20px 0 12px; }
+  .page-head h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+  .page-head p { margin: 4px 0 0; color: var(--sub); font-size: 13px; }
+  .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+  .months > :global(.card + .card) { margin-top: 0; }
   .month { padding: var(--pad); }
   .month .panel-head { margin-bottom: 8px; }
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .wd { padding: 4px 0 6px; color: var(--muted); font-size: 12px; text-align: center; }
-  .day { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .day { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 2px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
   .day.weekend { color: color-mix(in srgb, var(--muted) 60%, var(--card)); }
-  .day.has { color: var(--text); background: var(--bg-soft); font-weight: 600; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+  .day.has { color: var(--text); background: var(--bg-soft); box-shadow: inset 0 0 0 1px var(--border); font-weight: 700; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
   .day.has:hover { background: var(--ink); color: var(--ink-text); }
   .day.has:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .tools { display: grid; gap: 16px; }
+  .tools { display: grid; gap: 8px; }
+  .tools > :global(.card + .card) { margin-top: 0; }
   .empty { padding: var(--pad); }
   .empty p { margin: 0 0 4px; }
   .empty-sub { color: var(--sub); font-size: 14px; }
   @media (max-width: 640px) {
-    .page-head { margin: 24px 0 16px; }
-    .page-head h1 { font-size: 24px; }
-    .month { padding: 16px 12px; }
+    .page-head { margin: 12px 0 8px; }
+    .page-head h1 { font-size: 17px; }
+    .month { padding: 12px 10px; }
+    .day { min-height: 44px; }
   }
 </style>

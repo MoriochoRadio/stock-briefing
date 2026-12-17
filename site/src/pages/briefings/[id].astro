@@ -19,6 +19,8 @@ export async function getStaticPaths() {
 
 const { entry, prevId, nextId } = Astro.props;
 const { Content } = await render(entry);
+// AI 분석이 실패해 데이터만 실린 날은 본문 위에 사실을 먼저 밝힌다 (원문 마크다운은 그대로)
+const failLine = /^##\s.*\(([^—)]+)\s*—\s*데이터만 표시\)/m.exec(entry.body ?? "");
 ---
 
 <Base title={`아침 시장 브리핑 — ${entry.id}`} description={`${entry.id} 미국·한국 증시 아침 브리핑`}>
@@ -27,6 +29,9 @@ const { Content } = await render(entry);
     <span aria-hidden="true">/</span>
     <time datetime={entry.id}>{entry.id}</time>
   </nav>
+  {failLine && (
+    <p class="b-notice" role="note"><b>{failLine[1].trim()}</b> — 이 날 브리핑은 AI 해설 없이 시세 표와 헤드라인만 실렸어요. 표의 기준일이 종목마다 다를 수 있어요.</p>
+  )}
   <BriefingArticle>
     <Content />
   </BriefingArticle>
@@ -53,33 +58,34 @@ const { Content } = await render(entry);
 </Base>
 
 <style>
-  .b-crumb { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .b-crumb { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .b-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sub); text-decoration: none; }
   .b-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .b-crumb time { color: var(--text); }
-  :global(.b-head h1) { font-size: 28px !important; font-weight: 600; line-height: 1.35 !important; }
+  :global(.b-head h1) { font-size: 19px !important; font-weight: 700; line-height: 1.4 !important; }
 
-  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 1052px; margin-top: 8px; }
   .pg {
     display: grid;
     gap: 2px;
-    padding: 16px var(--pad);
+    padding: 10px var(--pad);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--card);
     color: var(--text);
     text-decoration: none;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     transition: background-color 0.15s ease;
   }
   .pg:hover { background: var(--card-hover); }
-  .pg small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .pg small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
   .pg.next { text-align: right; }
   .pg.next small { justify-content: flex-end; }
   .pg.ghost { visibility: hidden; }
   @media (max-width: 640px) {
-    :global(.b-head h1) { font-size: 22px !important; }
-    .pg { font-size: 15px; }
+    :global(.b-head h1) { font-size: 17px !important; }
+    .pg { font-size: 13px; }
   }
 </style>

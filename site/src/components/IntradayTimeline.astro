@@ -20,6 +20,8 @@ const pct = (n: any) => (typeof n === "number" ? (n > 0 ? "+" : n < 0 ? "−" : 
 const pct1 = (n: any) => (typeof n === "number" ? (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(1) + "%" : "—");
 const tone = (n: any) => (typeof n === "number" ? (n > 0 ? "up" : n < 0 ? "down" : "flat") : "flat");
 const delayed = snaps.some((s) => s.delayed);
+// 해설의 **굵게** 표시만 살리고 나머지는 글자 그대로 (HTML 이스케이프)
+const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
 ---
 
 {snaps.length > 0 && (
@@ -79,7 +81,7 @@ const delayed = snaps.some((s) => s.delayed);
 
             <div class={`read ${s.phase}`}>
               {paras(s.read).map((p) => (
-                <p class={p.startsWith("▶") ? "rhead" : ""}>{p.replace(/^▶\s*/, "")}</p>
+                <p class={p.startsWith("▶") ? "rhead" : ""} set:html={esc(p.replace(/^▶\s*/, "")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")} />
               ))}
             </div>
 
@@ -101,24 +103,24 @@ const delayed = snaps.some((s) => s.delayed);
 </script>
 
 <style>
-  .intraday { margin: 16px 0 0; padding: var(--pad); }
+  .intraday { margin: 8px 0 0; padding: var(--pad); }
   .intraday .panel-head { margin-bottom: 8px; }
   .id-stale { display: inline-block; margin-left: 8px; color: var(--warn); font-size: 13px; font-weight: 500; vertical-align: 2px; }
-  .id-market { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 16px; color: var(--sub); font-size: 14px; }
+  .id-market { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 10px; color: var(--sub); font-size: 13px; }
   .id-market b { margin-left: 4px; font-weight: 600; color: var(--text); }
   .id-market b.up { color: var(--up); } .id-market b.down { color: var(--down); }
 
   .timeline { list-style: none; margin: 0; padding: 0; }
-  .tl-item { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; padding: 20px 0; border-top: 1px solid var(--border); }
+  .tl-item { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
   .tl-item:last-child { padding-bottom: 0; }
   .tl-when { display: flex; flex-direction: column; gap: 2px; }
-  .tl-label { font-size: 15px; font-weight: 600; }
+  .tl-label { font-size: 13px; font-weight: 700; }
   .tl-time { color: var(--muted); font-size: 13px; }
   .tl-deep { margin-top: 6px; color: var(--sub); font-size: 12px; }
   .tl-item:last-child .tl-label { color: var(--accent); }
 
-  .st-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
-  .st-table th, .st-table td { padding: 8px 12px 8px 0; text-align: left; font-weight: 400; }
+  .st-table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+  .st-table th, .st-table td { padding: 6px 12px 6px 0; text-align: left; font-weight: 400; }
   .st-table thead th { padding-top: 0; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
   .st-table tbody th { font-weight: 600; }
   .st-table tbody tr + tr th, .st-table tbody tr + tr td { border-top: 1px solid var(--border-soft); }
@@ -126,7 +128,7 @@ const delayed = snaps.some((s) => s.delayed);
   .st-table .strong { font-weight: 600; }
   .st-table th:last-child, .st-table td:last-child { padding-right: 0; }
 
-  .read { margin-top: 16px; font-size: 15px; line-height: 1.75; color: var(--text); max-width: 68ch; }
+  .read { margin-top: 12px; font-size: 14px; line-height: 1.75; color: var(--text); max-width: 72ch; }
   .read p { margin: 0 0 10px; }
   .read p:last-child { margin-bottom: 0; }
   .read .rhead { font-weight: 600; margin-top: 16px; }
