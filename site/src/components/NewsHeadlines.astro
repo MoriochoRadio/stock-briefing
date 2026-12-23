@@ -1,7 +1,8 @@
 ---
 import news from "../data/news.json";
+import { brokenTitle } from "../lib/cc";
 
-const items = (news.items ?? []).slice(0, 9);
+const items = (news.items ?? []).filter((n: any) => !brokenTitle(n.title)).slice(0, 9);
 function shortDate(pub: string) {
   if (!pub) return "";
   const d = new Date(pub);

@@ -1,7 +1,8 @@
 ---
 import ledger from "../data/event_ledger.json";
+import { brokenTitle } from "../lib/cc";
 
-const entries = [...(ledger.entries ?? [])].filter((entry: any) => entry?.date && Array.isArray(entry?.items)).sort((left: any, right: any) => right.date.localeCompare(left.date)).slice(0, 7);
+const entries = [...(ledger.entries ?? [])].filter((entry: any) => entry?.date && Array.isArray(entry?.items)).map((entry: any) => ({ ...entry, items: entry.items.filter((item: any) => !brokenTitle(item.title)) })).sort((left: any, right: any) => right.date.localeCompare(left.date)).slice(0, 7);
 const categoryCount = (items: any[]) => Object.entries(items.reduce((acc: Record<string, number>, item: any) => { const key = item.category || "마켓"; acc[key] = (acc[key] ?? 0) + 1; return acc; }, {})).sort((left, right) => Number(right[1]) - Number(left[1]));
 ---
 

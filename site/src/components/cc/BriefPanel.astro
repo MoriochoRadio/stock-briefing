@@ -4,7 +4,7 @@
 import { summarizeBriefing, md, weekday } from "../../lib/cc";
 import { base } from "../../lib/base";
 
-const { id, body } = Astro.props as { id?: string; body?: string };
+const { id, body, made } = Astro.props as { id?: string; body?: string; made?: string | null };
 const s = summarizeBriefing(body);
 const href = id ? `${base}briefings/${id}/` : null;
 const sections = s.sections.filter((x) => !/요약/.test(x.title)).slice(0, 6);
@@ -17,7 +17,7 @@ const sections = s.sections.filter((x) => !/요약/.test(x.title)).slice(0, 6);
     {s.dataOnly ? (
       <div class="bp-fail" role="note">
         <p><b>{s.reason ?? "AI 분석 없음"}</b> — 이 날 브리핑은 AI 해설 없이 시세 표와 헤드라인만 실렸어요.</p>
-        <p class="bp-fail-sub">{md(id)} ({weekday(id)}) 07:00 생성 · 다음 실행 때 다시 시도해요. 시세는 위 지도·관심 종목 칸에서 볼 수 있어요.</p>
+        <p class="bp-fail-sub">{md(id)} ({weekday(id)}){made && ` ${made} 생성`} · 다음 실행 때 다시 시도해요. 시세는 위 지도·관심 종목 칸에서 볼 수 있어요.</p>
       </div>
     ) : (
       <ol class="bp-points">

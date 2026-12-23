@@ -25,7 +25,7 @@ import intraday from "../data/intraday.json";
 import news from "../data/news.json";
 import quality from "../data/quality.json";
 import { base } from "../lib/base";
-import { md, weekday, engineLabel } from "../lib/cc";
+import { md, weekday, engineLabel, madeAt } from "../lib/cc";
 
 const all = (await getCollection("briefings")).sort((a, b) => b.id.localeCompare(a.id));
 const latest = all[0];
@@ -38,6 +38,7 @@ const secDates = [...new Set([...(sx.kr ?? []), ...(sx.us ?? [])].map((q: any) =
 const snap = ((intraday as any).snapshots ?? []).at(-1);
 const llm = (quality as any)?.llm;
 const engine = (quality as any).dateKst === latest?.id ? engineLabel(llm?.engine) : null;
+const made = madeAt(quality, latest?.id);
 const range = (ds: string[]) => (ds.length ? (ds.length > 1 ? `${md(ds[0])}–${md(ds.at(-1))}` : md(ds[0])) : "");
 ---
 
@@ -48,8 +49,8 @@ const range = (ds: string[]) => (ds.length ? (ds.length > 1 ? `${md(ds[0])}–${
   <div class="cc-grid">
     <Hero part="checks" date={latest?.id} href={`${base}analysis/#intraday`} />
 
-    <Panel title="오늘 브리핑" id="brief" area="brf" href={latest ? `${base}briefings/${latest.id}/` : undefined} more="전문" meta={latest ? `${md(latest.id)} (${weekday(latest.id)}) 07:00${engine ? ` · ${engine}` : ""}` : undefined}>
-      <BriefPanel id={latest?.id} body={latest?.body} />
+    <Panel title="오늘 브리핑" id="brief" area="brf" href={latest ? `${base}briefings/${latest.id}/` : undefined} more="전문" meta={latest ? `${md(latest.id)} (${weekday(latest.id)})${made ? ` ${made} 생성` : ""}${engine ? ` · ${engine}` : ""}` : undefined}>
+      <BriefPanel id={latest?.id} body={latest?.body} made={made} />
     </Panel>
 
     <Panel title="관심 종목" id="watch" area="wat" href={`${base}dashboard/`} meta={`종가 · ${range(qDates)}`}>
@@ -60,7 +61,7 @@ const range = (ds: string[]) => (ds.length ? (ds.length > 1 ? `${md(ds[0])}–${
       <MarketMap />
     </Panel>
 
-    <Panel title="핵심 신호" id="signals" area="sig" href={`${base}analysis/#focus`} meta={snap ? `${snap.label} ${snap.time}` : undefined}>
+    <Panel title="핵심 신호" id="signals" area="sig" href={`${base}analysis/#focus`} meta={snap ? `${md((intraday as any).date)} ${snap.label} ${snap.time}` : undefined}>
       <Signals />
     </Panel>
 
@@ -88,7 +89,7 @@ const range = (ds: string[]) => (ds.length ? (ds.length > 1 ? `${md(ds[0])}–${
   <nav class="cc-more-row" aria-label="자세히 보기">
     <a href={`${base}analysis/`}>분석 화면<small>장중 점검 전체 · 차트 · 비교 · 나의 관찰 · 뉴스 기록</small></a>
     <a href={`${base}dashboard/`}>대시보드<small>지수·관심 종목 표 · 업종 히트맵 · 지수 추이</small></a>
-    {latest && <a href={`${base}briefings/${latest.id}/`}>오늘 브리핑 전문<small>{md(latest.id)} 07:00 · 목차와 기사 근거</small></a>}
+    {latest && <a href={`${base}briefings/${latest.id}/`}>오늘 브리핑 전문<small>{md(latest.id)} · 목차와 기사 근거</small></a>}
   </nav>
 </Base>
 

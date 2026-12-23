@@ -2,7 +2,7 @@
 // 핵심 신호 — 오늘 가장 최근 한국장 점검의 삼성전자·SK하이닉스 지표를 작은 표로 나란히.
 // 매매 신호가 아니라 '무엇을 먼저 볼지' 순서. 관찰 문구는 MarketFocus 와 같은 규칙.
 import intraday from "../../data/intraday.json";
-import { pct, tone } from "../../lib/cc";
+import { md, pct, tone } from "../../lib/cc";
 
 const id = intraday as any;
 const snap = (id?.snapshots ?? []).at(-1) ?? null;
@@ -48,7 +48,7 @@ const rows: { k: string; hint?: string; cells: { v: string; t?: string; sub?: st
         ))}
       </tbody>
     </table>
-    <p class="sg-note">{`매매 신호가 아니라 관찰 순서예요 · ${snap.label} ${snap.time} 기준`}</p>
+    <p class="sg-note">{`매매 신호가 아니라 관찰 순서예요 · ${md(id.date)} ${snap.label} ${snap.time} 기준`}</p>
   </>
 )}
 

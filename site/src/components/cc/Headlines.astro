@@ -1,8 +1,9 @@
 ---
 // 헤드라인 — 뉴스톡 '주요 소식' 작게 보기처럼 한 줄씩: 분류 · 제목 · 언론사 · 시각(KST).
 import news from "../../data/news.json";
+import { brokenTitle } from "../../lib/cc";
 
-const items = ((news as any).items ?? []) as any[];
+const items = ((news as any).items ?? []).filter((n: any) => !brokenTitle(n.title)) as any[];
 const asOf = (news as any).asOf as string | undefined;
 function when(pub: string) {
   const t = Date.parse(pub);

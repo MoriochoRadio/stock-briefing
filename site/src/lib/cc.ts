@@ -67,6 +67,16 @@ export const weekday = (d: string) => {
   return Number.isNaN(t.getTime()) ? "" : WD[t.getUTCDay()];
 };
 
+/** 매체가 채우지 못한 템플릿 자리표시자 제목(예: META_TITLE_QUOTE). 수집 단계(fetch_data.py)와 같은 규칙 */
+export const brokenTitle = (t?: string) => !t?.trim() || /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(t.trim()) || /\{\{|\$\{/.test(t);
+
+/** 브리핑을 실제로 만든 시각(KST 'HH:MM'). 예약 실행이 밀릴 수 있어 고정된 07:00 대신 쓴다. 그 날 기록이 아니면 null */
+export function madeAt(quality: any, date?: string): string | null {
+  if (!date || quality?.dateKst !== date) return null;
+  const t = Date.parse(quality?.llm?.generatedAt ?? quality?.generatedAt ?? "");
+  return Number.isFinite(t) ? new Date(t + 9 * 36e5).toISOString().slice(11, 16) : null;
+}
+
 /** 이름 글자 폭(em): 한글 0.95, 영문·숫자 0.62 (CapMap 과 같은 셈) */
 export const textEm = (s: string) => [...s].reduce((t, ch) => t + (/[가-힣]/.test(ch) ? 0.95 : 0.62), 0);
 
