@@ -2,9 +2,11 @@ name: Daily Stock Briefing
 
 on:
   schedule:
-    # 22:10 UTC 월~금 = 화~토 07:10 KST — 직전 밤 미국장 세션이 있는 날만.
-    # 정각 혼잡을 피하고 한국장 스냅샷과 분 단위를 분리한다.
-    - cron: "10 22 * * 1-5"
+    # 화~토 KST 아침 브리핑. GitHub 예약은 몇 시간씩 밀리거나 빠지므로 여러 번 걸고, 도착한 시각에
+    # scripts/briefing_gate.py가 판정한다(미국장 마감 전·이미 만든 날은 몇 초 만에 끝). 밀림을 감안해
+    # 02:10 KST부터 걸고, 12시대까지는 빠진 브리핑·AI 분석을 다시 시도한다.
+    - cron: "10,40 17-23 * * 1-5"
+    - cron: "10,40 0-3 * * 2-6"
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,14 +19,29 @@ permissions:
 jobs:
   briefing:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # AI 호출 한도(generate.py _GEMINI_CALL_BUDGET_S 9분) + 수집·커밋 여유
+    timeout-minutes: 25
+    # 브리핑 생성은 한 번에 하나만. 뒤 실행은 앞 실행이 커밋한 뒤 시작해 문지기에서 끝난다.
+    # push 실행은 아무것도 만들지 않으므로 줄을 세우지 않는다(대기 중 취소되면 배포가 빠진다).
+    concurrency:
+      group: ${{ github.event_name == 'push' && format('briefing-push-{0}', github.run_id) || 'briefing-generate' }}
+      cancel-in-progress: false
     outputs:
       alerts: ${{ steps.health.outputs.alerts }}
+      run: ${{ steps.gate.outputs.run }}
     steps:
+      # 예약이 밀리는 동안 다른 실행이 커밋했을 수 있어 항상 최신 main을 본다.
       - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Decide whether to generate (gate)
+        id: gate
+        if: github.event_name != 'push'
+        run: python3 scripts/briefing_gate.py ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
 
       - uses: actions/setup-python@v7
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
           cache: "pip"
@@ -32,7 +49,7 @@ jobs:
       # 버전은 고정하지 않는다(yfinance는 Yahoo 변경을 따라가야 하므로 최신 유지). 대신 PyPI 지연·타임아웃에
       # 재시도하고, 컴파일이 필요한 패키지는 휠만 받게 해 소스 빌드(→ 빌드 실패)로 빠지는 경로를 막는다.
       - name: Install Python deps
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         run: |
           for i in 1 2 3; do
             pip install --prefer-binary --only-binary=numpy,pandas,lxml,curl-cffi,pyyaml \
@@ -42,28 +59,28 @@ jobs:
           done
 
       - name: Fetch market data
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         run: python scripts/fetch_data.py
 
       - name: Generate briefing
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python scripts/generate.py
 
       - name: Generate current weekly and monthly reviews
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         run: python scripts/generate_reviews.py
 
       # '사람 조치 필요' 상태만 골라 출력한다(항상 성공). 실제 실패 알림은 마지막 alert job이 배포 뒤에 낸다.
       - name: Health check (human-action alerts)
         id: health
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         run: python scripts/health_check.py
 
       - name: Commit briefing, data, event ledger and reviews
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.run == 'true'
         run: |
           git config user.name "briefing-bot"
           git config user.email "actions@github.com"
@@ -81,6 +98,7 @@ jobs:
   # 오래된 workflow SHA를 배포하지 않는다.
   deploy:
     needs: briefing
+    if: github.event_name == 'push' || needs.briefing.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:

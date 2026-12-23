@@ -1,6 +1,7 @@
 """시장 데이터 + 뉴스 헤드라인 수집 → data.json (LLM 불필요, 전부 무료 소스)"""
 import json
 import math
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -271,6 +272,12 @@ def _pub_datetime(pub):
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def _is_broken_title(title):
+    """매체가 채우지 못한 템플릿 자리표시자가 제목으로 온 경우(예: 'META_TITLE_QUOTE', '{{title}}')."""
+    head = _split_source(title)[0]
+    return not head or bool(re.fullmatch(r"[A-Z0-9]+(?:_[A-Z0-9]+)+", head)) or "{{" in head or "${" in head
+
+
 def fetch_news(queries, per_query, max_age_hours=72, now=None):
     """Google News RSS (무료, 키 불필요). 최근 max_age_hours 이내 기사만 쓴다.
     Google News 검색은 관련도순이라 몇 달 된 기사(예: 152일 전 리포트)가 섞여 브리핑이 현재 분석처럼
@@ -304,6 +311,9 @@ def fetch_news(queries, per_query, max_age_hours=72, now=None):
                     stale += 1
                     continue
                 title = it.findtext("title") or ""
+                if _is_broken_title(title):
+                    print(f"[info] news '{q['q']}': 깨진 제목 제외({title[:60]!r})")
+                    continue
                 out.append({
                     "query": q["q"],
                     "title": title,

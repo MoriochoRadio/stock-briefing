@@ -116,7 +116,7 @@ A. 콘텐츠 중심 정적 사이트에 맞게 기본 출력이 JS 없는 순수
 |---|---|
 | 관심종목·뉴스 키워드·LLM 엔진(`provider`)·모델·thinking 예산 | `config.yaml` |
 | 점검 구간(개장/장중/마감) | `scripts/intraday_kr.py`의 `WINDOWS` (cron은 `intraday_kr.yml`, UTC = KST−9h) |
-| 모닝 브리핑 시각 | `.github/workflows/daily.yml`의 cron |
+| 모닝 브리핑 시각 | `.github/workflows/daily.yml`의 cron(여러 번) + 판정은 `scripts/briefing_gate.py` |
 | 브리핑·인트라데이 톤·구성(프롬프트) | `scripts/generate.py`, `scripts/intraday_kr.py` |
 | 한국장 심층/미국 분석 대상 종목 | `scripts/intraday_kr.py`의 `PRIMARY`/`US_SEMI` |
 | 사이트 디자인 | `site/src/` (Astro 컴포넌트·CSS) |
