@@ -30,7 +30,7 @@ const groups = [
   <div class="wr">
     {groups.map((g) => (
       <div class="wr-g">
-        <p class="cc-sub"><span>{g.label}</span><span class:list={{ "cc-warn": g.lagAll }}>{md(g.top)} 종가{g.lagAll && ` · ${md(g.expected)} 미수신`}</span></p>
+        <p class="cc-sub"><span>{g.label}</span><span class:list={{ "cc-warn": g.lagAll }}>{md(g.top)} 종가{g.list.some((q: any) => q.close_source === "hourly") && " (일부 시간별 시세)"}{g.lagAll && ` · ${md(g.expected)} 미수신`}</span></p>
         <ul class="wr-list">
           {g.list.map((q: any) => {
             const s = (all[q.ticker] ?? []).slice(-30).map((p) => p[1]);
@@ -39,7 +39,7 @@ const groups = [
             const lag = !g.lagAll && (q.lagging || q.date !== g.top);
             const w = (Math.abs(q.change_pct) / maxAbs) * 50;
             const tv = tvSymbol(q.ticker);
-            const label = `${q.name} ${fmtNum(q.close)}, ${pct(q.change_pct)}, ${q.date} 종가${q.lagging ? ` (최신 ${q.expected_date} 세션 미수신)` : ""}`;
+            const label = `${q.name} ${fmtNum(q.close)}, ${pct(q.change_pct)}, ${q.date} 종가${q.lagging ? ` (최신 ${q.expected_date} 세션 미수신)` : ""}${q.close_source === "hourly" ? " (시간별 시세)" : ""}`;
             const inner = (
               <>
                 <span class="cc-name">{q.name}{lag && <small class="cc-warn">{md(q.date)}</small>}</span>

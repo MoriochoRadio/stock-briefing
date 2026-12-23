@@ -21,6 +21,8 @@ const rows = [
 const lagNames = lagging.slice(0, 3).map((l) => l.name || l.ticker).join("·") + (lagging.length > 3 ? ` 외 ${lagging.length - 3}` : "");
 const lagDates = [...new Set(lagging.map((l) => l.asOf))].map(md).join("·");
 const lagExp = [...new Set(lagging.map((l) => l.expected))].map(md).join("·");
+const hourly = Object.values(groups).flatMap((g: any) => g?.hourlyClose ?? []) as string[];
+const hourlyNames = hourly.slice(0, 3).join("·") + (hourly.length > 3 ? ` 외 ${hourly.length - 3}` : "");
 const llmAlerts = (q.llm?.alerts ?? []) as string[];
 ---
 
@@ -32,6 +34,7 @@ const llmAlerts = (q.llm?.alerts ?? []) as string[];
     ))}
   </dl>
   {lagging.length > 0 && <p class="sm2-note cc-warn">{lagNames} — {lagExp} 세션 미수신, {lagDates} 값으로 표시</p>}
+  {hourly.length > 0 && <p class="sm2-note plain">{hourlyNames} 종가는 시간별 시세로 채운 값</p>}
   {llmAlerts.length > 0 && <p class="sm2-note cc-warn">{llmAlerts[0]}</p>}
 </div>
 
@@ -47,4 +50,5 @@ const llmAlerts = (q.llm?.alerts ?? []) as string[];
   .sm2-row dd { margin: 0; text-align: right; }
   .sm2-row dd small { margin-left: 4px; color: var(--muted); font-size: 11px; }
   .sm2-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.5; }
+  .sm2-note.plain { color: var(--muted); }
 </style>

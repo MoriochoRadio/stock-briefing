@@ -182,6 +182,8 @@ def _date_note(q):
     if q.get("lagging"):
         return (f"기준일 {q['date']} ⚠ 최신 세션 미수신 — {q.get('expected_date')} 세션 시세를 받지 못해 "
                 f"{q['date']} 값임, 밤사이 움직임 아님")
+    if q.get("close_source") == "hourly":
+        return f"기준일 {q['date']}, 시간별 시세의 마지막 값이라 공식 종가와 조금 다를 수 있음"
     return f"기준일 {q['date']}"
 
 
@@ -532,6 +534,8 @@ def fallback_briefing(data, reason="LLM 미설정"):
             when = q.get("date", "")
             if q.get("lagging"):
                 when += f" (최신 {q.get('expected_date')} 세션 미수신)"
+            elif q.get("close_source") == "hourly":
+                when += " (시간별 시세)"
             c = q["close"]
             close = f"{c:,.0f}" if float(c).is_integer() else f"{c:,.2f}"  # 한국 종가 175,500.0 → 175,500
             lines.append(f"| {q['name']} | {close} | {q['change_pct']:+.2f}% | {when} |")

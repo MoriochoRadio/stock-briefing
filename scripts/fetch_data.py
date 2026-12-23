@@ -11,6 +11,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import pandas as pd
 import yaml
 import yfinance as yf
 
@@ -34,7 +35,11 @@ def _valid_close_rows(df, ticker=""):
     if dropped:
         bad = ", ".join(str(ts.date()) for ts in df.index[(~ok).to_numpy()][-3:])
         print(f"[info] {ticker}: 종가 없는 봉 {dropped}개 제외({bad}) — 마지막 유효 종가 사용")
-    return df[ok]
+    out = df[ok]
+    # 버린 봉에도 시가·고가·저가·거래량은 멀쩡하다 — _fill_close가 종가를 채울 때 쓴다.
+    out.attrs["blank_bars"] = {str(ts.date()): {k: float(v) for k, v in row.items() if v == v}
+                               for ts, row in df[~ok].tail(5).iterrows()}
+    return out
 
 
 def _fetch_daily(ticker, period="5d", tries=3):
@@ -43,10 +48,13 @@ def _fetch_daily(ticker, period="5d", tries=3):
     종가 없는(NaN) 봉은 제외해 모든 호출부가 마지막 유효 종가를 쓰게 한다. 실패 시 None."""
     for i in range(tries):
         try:
-            df = yf.Ticker(ticker).history(period=period, auto_adjust=False)
+            tk = yf.Ticker(ticker)
+            df = tk.history(period=period, auto_adjust=False)
             if df is not None and len(df):
                 df = _valid_close_rows(df, ticker)
                 if len(df):
+                    meta = tk.history_metadata or {}
+                    df.attrs["last_trade"] = (meta.get("regularMarketTime"), meta.get("regularMarketPrice"))
                     return df
             print(f"[warn] {ticker}: 빈 응답/유효 종가 없음 ({i + 1}/{tries})")
         except Exception as e:
@@ -92,8 +100,11 @@ def _completed_bars(df, ticker, now=None):
 # 세션 확정 시각(현지): 정규장 마감 + Yahoo 반영 여유. 이 시각 이후면 그날 봉이 있어야 정상.
 MARKET_SESSIONS = {
     "KR": ("Asia/Seoul", KR_CLOSE_FINAL),
-    "US": ("America/New_York", (17, 0)),
+    # briefing_gate가 16:30(ET)부터 브리핑을 만들게 하므로 같은 시각이어야 한다 — 더 늦으면 그 사이
+    # 실행이 '최신 봉 없음'을 눈치채지 못하고 하루 전 값을 표시 없이 싣는다.
+    "US": ("America/New_York", (16, 30)),
 }
+REGULAR_CLOSE = {"KR": (15, 30), "US": (16, 0)}  # 이 시각 이후의 체결만 '종가'로 본다
 US_INDEX_TICKERS = {"^DJI", "^GSPC", "^IXIC", "^SOX", "^NDX", "^RUT"}
 GAP_BACKOFF = (2, 4)          # 누락 시 재시도 간격(초) — 시도 수 = len(GAP_BACKOFF)
 WIDER_PERIOD = {"5d": "1mo", "1mo": "3mo", "3mo": "6mo", "6mo": "1y", "1y": "2y"}
@@ -144,8 +155,70 @@ def _missing_session(df, ticker, now=None):
     return None if expected in days else expected
 
 
+def _official_close(df, ticker, day):
+    """일봉 응답에 함께 오는 정규장 마지막 체결(regularMarketPrice)이 day의 마감가면 그 값, 아니면 None.
+    일봉 종가가 비어도 이 값은 온다(2026-12-22 NVDA: 일봉 NaN, 16:00 체결 134.93)."""
+    ts, price = df.attrs.get("last_trade") or (None, None)
+    if ts is None or price is None:
+        return None
+    market = _market_of(ticker)
+    tz = ZoneInfo(MARKET_SESSIONS[market][0])
+    at = datetime.fromtimestamp(ts, tz) if isinstance(ts, (int, float)) else ts.astimezone(tz)
+    price = float(price)
+    closed = (at.hour, at.minute) >= REGULAR_CLOSE[market]
+    return price if at.date() == day and closed and math.isfinite(price) and price > 0 else None
+
+
+def _hourly_us_close(ticker, day):
+    """시간별 시세에서 day 정규장의 마지막 값. 마감 단일가가 빠져 공식 종가와 조금 다를 수 있다.
+    장 끝까지 받은 날만 쓴다(마지막 봉 15:30, 조기 폐장일은 12:30)."""
+    try:
+        df = yf.Ticker(ticker).history(period="5d", interval="1h", auto_adjust=False, prepost=False)
+    except Exception as e:
+        print(f"[warn] {ticker}: 시간별 시세 조회 실패({e})")
+        return None
+    if df is None or not len(df):
+        return None
+    close = df["Close"].dropna()
+    close = close[[_bar_day(ts) == day for ts in close.index]]
+    if not len(close):
+        return None
+    last = close.index[-1]
+    if last.hour < 15 and (last.hour, last.minute) != (12, 30):
+        return None
+    price = float(close.iloc[-1])
+    return price if price > 0 else None
+
+
+def _fill_close(df, ticker, day, hourly=True):
+    """빠진 최신 세션 봉을 채운다. 정규장 공식 종가 → (미국만) 시간별 시세 순서.
+    한국 시세는 시간별 봉이 마지막 30분을 빼고 와 종가와 0.5%까지 어긋난다(2026-12 코스피) — 쓰지 않는다.
+    채우면 새 df(attrs["filled_close"] = {date, source: official|hourly}), 못 채우면 None."""
+    market = _market_of(ticker)
+    if not market:
+        return None
+    price, source = _official_close(df, ticker, day), "official"
+    if price is None and hourly and market == "US":
+        price, source = _hourly_us_close(ticker, day), "hourly"
+    if price is None:
+        return None
+    row = dict.fromkeys(df.columns, 0.0)
+    row.update(Open=price, High=price, Low=price, Volume=float("nan"))
+    row.update({k: v for k, v in (df.attrs.get("blank_bars") or {}).get(str(day), {}).items() if k in row})
+    row.update(Close=price, High=max(row["High"], price), Low=min(row["Low"], price))
+    if "Adj Close" in row:
+        row["Adj Close"] = price
+    out = df.copy()
+    out.loc[pd.Timestamp(day).tz_localize(df.index.tz)] = [row[c] for c in df.columns]
+    out = out.sort_index()
+    out.attrs["filled_close"] = {"date": str(day), "source": source}
+    print(f"[gap-fixed] {ticker}: {day} 일봉 종가가 비어 {'정규장 공식 종가' if source == 'official' else '시간별 시세'} {price:,.2f}로 채움")
+    return out
+
+
 def _hist(ticker, period="5d", tries=3, now=None):
     """일봉 조회(_fetch_daily) + 최신 세션 봉 누락 대비 재시도.
+    먼저 _fill_close로 채워 본다(기다릴 필요 없음).
     기대 세션 봉이 없거나 종가 NaN이면 GAP_BACKOFF 간격으로 재시도한다(마지막 시도는 더 넓은 기간 —
     Yahoo가 같은 요청엔 같은 캐시를 주는 일이 있어 요청 모양을 바꾼다). 그래도 없으면 받은 봉 그대로
     (직전 봉이 마지막 — 기준일은 그 봉의 실제 날짜) 돌려주고 df.attrs["missing_session"]에 날짜를 남긴다."""
@@ -155,6 +228,9 @@ def _hist(ticker, period="5d", tries=3, now=None):
         return df
     market = _market_of(ticker)
     last = max(_bar_day(ts) for ts in df.index)
+    filled = _fill_close(df, ticker, missing, hourly=(market, missing) not in _GAP_UNRESOLVED)
+    if filled is not None:
+        return filled
     if (market, missing) in _GAP_UNRESOLVED:
         print(f"[gap] {ticker}: {missing} 세션 봉 없음(같은 시장 재시도도 실패 — 휴장 또는 Yahoo 누락) — 재시도 생략")
     else:
@@ -249,13 +325,17 @@ def fetch_quotes(items, now=None):
             if not (math.isfinite(last) and math.isfinite(prev)) or prev == 0:
                 print(f"[warn] {item['ticker']}: 종가 비정상(NaN/0) — 건너뜀")
                 continue
-            out.append({
+            q = {
                 "name": item["name"],
                 "ticker": item["ticker"],
                 "close": round(last, 2),
                 "change_pct": round((last / prev - 1) * 100, 2),
                 "date": str(hist.index[-1].date()),
-            })
+            }
+            # 공식 종가가 아니라 시간별 시세로 채운 값이면 화면·프롬프트가 그렇게 밝히도록 표시한다.
+            if hist.attrs.get("filled_close") == {"date": q["date"], "source": "hourly"}:
+                q["close_source"] = "hourly"
+            out.append(q)
         except Exception as e:
             print(f"[warn] {item['ticker']}: {e}")
     return out
@@ -374,6 +454,8 @@ def build_quality(cfg, data):
                 {"ticker": q.get("ticker"), "name": q.get("name"), "asOf": q.get("date"), "expected": q.get("expected_date")}
                 for q in quotes if q.get("lagging")
             ],
+            # 일봉 종가가 비어 시간별 시세로 채운 종목(공식 종가와 조금 다를 수 있음).
+            "hourlyClose": [q.get("name") or q.get("ticker") for q in quotes if q.get("close_source") == "hourly"],
         }
 
     return {

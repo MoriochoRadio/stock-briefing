@@ -95,7 +95,8 @@ class ExpectedSessionTests(unittest.TestCase):
             ("NVDA", kst(2026, 11, 5, 11, 21), date(2026, 11, 4)),
             ("^GSPC", kst(2026, 11, 3, 7, 10), date(2026, 11, 2)),       # 화 07:10 → 월 미국장
             ("NVDA", kst(2026, 11, 2, 7, 10), date(2026, 10, 30)),       # 월 07:10 → 금 미국장
-            ("NVDA", kst(2026, 11, 5, 6, 30), date(2026, 11, 3)),        # 11-04 16:30 ET: 아직 확정 전
+            ("NVDA", kst(2026, 11, 5, 6, 29), date(2026, 11, 3)),        # 11-04 16:29 ET: 아직 확정 전
+            ("NVDA", kst(2026, 11, 5, 6, 30), date(2026, 11, 4)),        # 16:30 ET: 브리핑 문지기가 여는 시각
             ("005930.KS", kst(2026, 11, 5, 11, 21), date(2026, 11, 4)),  # 장중 → 어제
             ("^KS11", kst(2026, 11, 5, 17, 30), date(2026, 11, 5)),      # 확정 이후 → 오늘
             ("XLK", kst(2026, 11, 8, 12, 0), date(2026, 11, 6)),         # 일요일 → 금
@@ -158,6 +159,94 @@ class HistRetryTests(unittest.TestCase):
         self.assertEqual(quotes[0]["date"], "2026-11-03")
         self.assertEqual(quotes[0]["close"], 201.0)
         self.assertEqual(quotes[0]["change_pct"], round((201.0 / 206.69 - 1) * 100, 2))
+
+
+class _LagYahoo:
+    """종목 하나짜리 대역: 일봉(최신 종가 NaN) + 정규장 마지막 체결 메타 + 시간별 시세."""
+
+    def __init__(self, bars, trade=None, hourly=None):
+        self.bars, self.trade, self.hourly, self.calls = bars, trade, hourly, []
+
+    def __call__(self, ticker):
+        fake = self
+
+        class _T:
+            history_metadata = dict(zip(("regularMarketTime", "regularMarketPrice"), fake.trade)) if fake.trade else {}
+
+            def history(self, period="5d", interval="1d", auto_adjust=False, prepost=False):
+                fake.calls.append(interval)
+                return fake.hourly if interval == "1h" else fake.bars
+
+        return _T()
+
+
+def ny(text):
+    return pd.Timestamp(text, tz="America/New_York")
+
+
+def hours(day, last_hour, last_close):
+    idx = pd.DatetimeIndex([ny(f"{day} {h:02d}:30") for h in range(9, last_hour + 1)])
+    c = [last_close - 1.0] * (len(idx) - 1) + [last_close]
+    return pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": [1.0] * len(c)}, index=idx)
+
+
+class UsCloseFillTests(unittest.TestCase):
+    """2026-12-16~22: 미국 개별주·ETF·지수의 최신 일봉이 종가만 NaN으로 와 관심 종목이 하루씩 늦던 사례."""
+
+    def setUp(self):
+        self.bars = daily(US_DATES, [202.06, 206.69, 201.0, NAN])
+        self.bars.loc[self.bars.index[-1], ["Open", "High", "Low", "Volume"]] = [204.0, 209.0, 203.0, 5000.0]
+
+    def _quote(self, fake):
+        with _Patch(fake):
+            return fetch_data.fetch_quotes([{"ticker": "NVDA", "name": "엔비디아"}], RUN)[0]
+
+    def test_official_close_is_used_without_extra_request(self):
+        fake = _LagYahoo(self.bars, (ny("2026-11-04 16:00:01"), 207.5), hours("2026-11-04", 15, 207.4))
+        q = self._quote(fake)
+        self.assertEqual((q["date"], q["close"], q["change_pct"]), ("2026-11-04", 207.5, round((207.5 / 201.0 - 1) * 100, 2)))
+        self.assertNotIn("close_source", q)
+        self.assertEqual(fake.calls, ["1d"])
+
+    def test_filled_bar_keeps_received_range_and_volume(self):
+        with _Patch(_LagYahoo(self.bars, (ny("2026-11-04 16:00"), 207.5))):
+            df = fetch_data._hist("NVDA", now=RUN)
+        self.assertEqual(list(df.iloc[-1][["Open", "High", "Low", "Close", "Volume"]]), [204.0, 209.0, 203.0, 207.5, 5000.0])
+        self.assertNotIn("missing_session", df.attrs)
+
+    def test_hourly_close_is_used_and_labelled_when_official_is_for_another_session(self):
+        # 다음 장이 열리면 마지막 체결은 오늘 장중가다 — 어제 종가로 쓰면 안 된다
+        q = self._quote(_LagYahoo(self.bars, (ny("2026-11-05 10:12"), 999.0), hours("2026-11-04", 15, 207.4)))
+        self.assertEqual((q["date"], q["close"], q["close_source"]), ("2026-11-04", 207.4, "hourly"))
+        self.assertIn("시간별 시세", generate._date_note(q))
+
+    def test_price_before_the_close_is_not_a_close(self):
+        fake = _LagYahoo(self.bars, (ny("2026-11-04 14:05"), 999.0), hours("2026-11-04", 13, 205.0))
+        q = self._quote(fake)
+        self.assertEqual((q["date"], q["close"]), ("2026-11-03", 201.0))  # 채울 값이 없으면 전처럼 직전 봉
+
+    def test_early_close_day_uses_last_half_day_bar(self):
+        q = self._quote(_LagYahoo(self.bars, (ny("2026-11-04 13:00"), 207.5), hours("2026-11-04", 12, 207.4)))
+        self.assertEqual((q["date"], q["close"], q["close_source"]), ("2026-11-04", 207.4, "hourly"))
+
+    def test_holiday_is_left_alone(self):
+        with _Patch(_LagYahoo(self.bars.iloc[:-1], (ny("2026-11-03 16:00"), 201.0), hours("2026-11-03", 15, 201.0))):
+            self.assertEqual(str(fetch_data._hist("NVDA", now=RUN).index[-1].date()), "2026-11-03")
+
+    def test_kospi_uses_official_close_but_never_hourly(self):
+        # 2026-12-23 아침: 코스피 12-22 봉이 통째로 빠짐. 시간별 봉은 14:00까지만 와 종가가 아니다.
+        bars = daily(["2026-12-18", "2026-12-21"], [5150.48, 5290.34], tz="Asia/Seoul")
+        for trade, expected in (("2026-12-22 15:32", 2), ("2026-12-23 09:20", 1)):
+            fake = _LagYahoo(bars, (pd.Timestamp(trade, tz="Asia/Seoul"), 5167.0))
+            with self.subTest(trade=trade), _Patch(fake):
+                df = fetch_data._hist("^KS11", now=kst(2026, 12, 23, 9, 30))
+                self.assertEqual(str(df.index[-1].date()), "2026-12-22" if expected == 2 else "2026-12-21")
+                self.assertNotIn("1h", fake.calls)
+
+    def test_quality_lists_hourly_names(self):
+        q = {"ticker": "NVDA", "name": "엔비디아", "date": "2026-11-04", "close": 1.0, "change_pct": 0.1, "close_source": "hourly"}
+        quality = fetch_data.build_quality({"watchlist_us": [q]}, {"generated_at": "", "date_kst": "", "watchlist_us": [q]})
+        self.assertEqual(quality["groups"]["watchlist_us"]["hourlyClose"], ["엔비디아"])
 
 
 class AnnotateLagTests(unittest.TestCase):
