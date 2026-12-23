@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T12:17:48.422232+09:00",
-  "dateKst": "2026-12-22",
+  "generatedAt": "2026-12-23T11:14:25.093692+09:00",
+  "dateKst": "2026-12-23",
   "source": "Yahoo Finance via yfinance",
   "quoteNotice": "종가·등락률은 Yahoo Finance(yfinance) 기준이며, 거래소 공식 실시간 시세가 아니고 지연·정정될 수 있습니다.",
   "newsSource": "Google News RSS",
@@ -14,10 +14,18 @@
       "coveragePct": 100.0,
       "asOfDates": [
         "2026-12-21",
-        "2026-12-22"
+        "2026-12-22",
+        "2026-12-23"
       ],
       "status": "complete",
-      "lagging": []
+      "lagging": [
+        {
+          "ticker": "^KS11",
+          "name": "코스피",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        }
+      ]
     },
     "watchlist_us": {
       "label": "미국 관심종목",
@@ -28,7 +36,44 @@
         "2026-12-21"
       ],
       "status": "complete",
-      "lagging": []
+      "lagging": [
+        {
+          "ticker": "NVDA",
+          "name": "엔비디아",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        },
+        {
+          "ticker": "AMD",
+          "name": "AMD",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        },
+        {
+          "ticker": "MU",
+          "name": "마이크론",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        },
+        {
+          "ticker": "TSM",
+          "name": "TSMC",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        },
+        {
+          "ticker": "AVGO",
+          "name": "브로드컴",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        },
+        {
+          "ticker": "ASML",
+          "name": "ASML",
+          "asOf": "2026-12-21",
+          "expected": "2026-12-22"
+        }
+      ]
     },
     "watchlist_kr": {
       "label": "한국 관심종목",
@@ -36,7 +81,7 @@
       "received": 4,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-21"
+        "2026-12-22"
       ],
       "status": "complete",
       "lagging": []
@@ -44,9 +89,9 @@
   },
   "zeroStreaks": {},
   "llm": {
-    "engine": "Gemini (gemini-3.8-flash)",
-    "model": "gemini-3.8-flash",
-    "generatedAt": "2026-12-22T12:20:06.665020+09:00",
+    "engine": "없음",
+    "model": null,
+    "generatedAt": "2026-12-23T11:18:57.839161+09:00",
     "alerts": []
   }
 }
