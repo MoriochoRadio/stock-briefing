@@ -2,7 +2,7 @@ name: Korea Intraday Snapshot
 
 on:
   schedule:
-    # 22시 UTC는 모닝 브리핑과 겹치지 않게 비우고, 실제 KST 도착 시각은 스크립트가 판정한다.
+    # 실제 KST 도착 시각은 스크립트가 판정한다.
     - cron: "*/30 20-21,23 * * 0-4"
     - cron: "*/30 0-14 * * 1-5"
   workflow_dispatch:
@@ -21,7 +21,8 @@ permissions:
 jobs:
   intraday:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 마감 점검은 AI를 두 번 부른다(한도 합계 generate.py _GEMINI_RUN_BUDGET_S 15분) + 수집·커밋 여유
+    timeout-minutes: 25
     outputs:
       captured: ${{ steps.snap.outputs.captured }}
       phase: ${{ steps.snap.outputs.phase }}

@@ -1,6 +1,7 @@
 """data.json → LLM 분석 → briefings/YYYY-MM-DD.md
 엔진 우선순위: GEMINI_API_KEY → ANTHROPIC_API_KEY → (둘 다 없으면) 데이터만으로 기본 브리핑
 """
+import http.client
 import json
 import os
 import time
@@ -17,6 +18,12 @@ KST = timezone(timedelta(hours=9))
 
 # 일시적 오류(과부하·레이트리밋)로 한 번에 실패하지 않도록 재시도하는 코드들.
 _RETRY_CODES = {429, 500, 502, 503, 529}
+# 응답이 오지 않거나 중간에 끊긴 오류. 응답 본문을 읽다가 난 시간 초과는 URLError로 감싸지지 않고 그대로 올라온다.
+_NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
+
+
+def _is_timeout(e):
+    return isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError)
 
 
 def _quota_is_model_level(detail):
@@ -26,13 +33,20 @@ def _quota_is_model_level(detail):
     return "limit: 0" in low or "perday" in low
 
 
-def _urlopen_json(req, timeout, tries=6):
+def _urlopen_json(req, timeout, tries=6, deadline=None):
     """urlopen + JSON 파싱. 일시적 HTTP 오류/네트워크 오류는 지수 백오프로 재시도.
     무료 LLM 엔드포인트의 일시 과부하(503) 창을 한 실행 안에서 넘기도록 넉넉히 재시도.
-    HTTP 오류 본문은 e.detail에 남겨 호출부가 원인(키/모델/할당량)을 가를 수 있게 한다."""
+    HTTP 오류 본문은 e.detail에 남겨 호출부가 원인(키/모델/할당량)을 가를 수 있게 한다.
+    시간 초과는 여기서 되풀이하지 않는다(한 번에 수 분) — 호출부가 다른 모델로 넘긴다.
+    deadline(time.monotonic 기준)을 주면 그 시각을 넘겨 기다리지 않는다."""
     for i in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            limit = timeout
+            if deadline is not None:
+                limit = min(timeout, deadline - time.monotonic())
+                if limit <= 0:
+                    raise TimeoutError("LLM 호출 시간 한도 소진")
+            with urllib.request.urlopen(req, timeout=limit) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             try:
@@ -45,8 +59,8 @@ def _urlopen_json(req, timeout, tries=6):
                 time.sleep(wait)
                 continue
             raise
-        except urllib.error.URLError as e:
-            if i < tries - 1:
+        except _NETWORK_ERRORS as e:
+            if i < tries - 1 and not _is_timeout(e):
                 wait = min(2 ** (i + 1), 32)
                 print(f"[warn] LLM 네트워크 오류({e}) — {wait}s 후 재시도 {i + 1}/{tries - 1}")
                 time.sleep(wait)
@@ -225,10 +239,16 @@ _GEMINI_EXCLUDE = ("image", "tts", "audio", "live", "embedding", "thinking", "tr
                    "translate", "computer-use", "robotics", "omni")
 _GEMINI_MAX_CANDIDATES = 8
 _OVERLOAD_CODES = {500, 502, 503, 529}
-_GEMINI_OVERLOAD_HOPS = 3  # 과부하로 넘겨 볼 모델 수 상한(모델당 재시도 ~60초라 실행 시간이 늘지 않게)
+_GEMINI_OVERLOAD_HOPS = 3  # 과부하·무응답으로 넘겨 볼 모델 수 상한
+_GEMINI_TRIES = 4  # 모델 하나에 대한 503 재시도(2+4+8초). 다른 모델로 넘어갈 수 있으니 한 모델에 오래 매달리지 않는다.
+_GEMINI_TIMEOUT_S = 210  # 응답 하나를 기다리는 시간. 정상 응답은 보통 2~3분 안에 온다.
+# 시간 한도: 호출 하나와 한 실행 전체(마감 점검은 두 번 부른다). 워크플로 timeout-minutes(25분) 안에 끝나
+# 데이터 요약이라도 반드시 저장되게 한다(2026-12-21 마감 점검이 AI를 기다리다 취소돼 통째로 빠짐).
+_GEMINI_CALL_BUDGET_S = 540
+_GEMINI_RUN_BUDGET_S = 900
 
 # 한 실행(프로세스) 동안의 Gemini 상태 — 성공한 모델을 고정하고, 키/모델 문제는 한 번만 판정한다.
-_GEMINI = {"model": None, "candidates": None, "dead": None}
+_GEMINI = {"model": None, "candidates": None, "dead": None, "run_deadline": None}
 # '사람이 조치해야 하는' LLM 문제(키 인증 실패·쓸 수 있는 모델 없음·키 미설정). 일시 오류는 넣지 않는다.
 LLM_ALERTS = []
 
@@ -363,7 +383,7 @@ def _thinking_config(model, llm):
     return {"thinkingBudget": llm.get("gemini_thinking_budget", 0)}
 
 
-def _gemini_generate(model, prompt, cfg, key, thinking=True):
+def _gemini_generate(model, prompt, cfg, key, thinking=True, deadline=None):
     # 키는 URL 쿼리 대신 헤더로 전달 — 예외 메시지·프록시 로그에 URL이 찍혀도 키가 새지 않는다
     url = f"{GEMINI_API}/models/{model}:generateContent"
     # thinking 예산: >0이면 추론을 켜 분석 깊이를 높인다(무료). thinking 토큰도 출력 한도를
@@ -376,8 +396,7 @@ def _gemini_generate(model, prompt, cfg, key, thinking=True):
         url, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
     )
-    # 추론을 켜면 생성에 시간이 더 걸릴 수 있어 타임아웃을 늘린다.
-    res = _urlopen_json(req, timeout=240)
+    res = _urlopen_json(req, timeout=_GEMINI_TIMEOUT_S, tries=_GEMINI_TRIES, deadline=deadline)
     # 추론 응답은 본문이 여러 part로 나뉠 수 있으므로 thought가 아닌 text part만 모두 합친다.
     parts = res["candidates"][0]["content"].get("parts", [])
     texts = [p["text"] for p in parts if "text" in p and not p.get("thought")]
@@ -408,6 +427,10 @@ def call_gemini(prompt, cfg, key):
     queue = [m for m in [_GEMINI["model"] or configured] if m]
     tried, expanded = [], False
     overloaded, last_overload = [], None
+    now = time.monotonic()
+    if _GEMINI.get("run_deadline") is None:
+        _GEMINI["run_deadline"] = now + _GEMINI_RUN_BUDGET_S
+    deadline = min(now + _GEMINI_CALL_BUDGET_S, _GEMINI["run_deadline"])
     while True:
         if not queue:
             if expanded:
@@ -421,7 +444,7 @@ def call_gemini(prompt, cfg, key):
         thinking = True
         for _attempt in range(2):
             try:
-                text = _gemini_generate(model, prompt, cfg, key, thinking=thinking)
+                text = _gemini_generate(model, prompt, cfg, key, thinking=thinking, deadline=deadline)
             except urllib.error.HTTPError as e:
                 kind = gemini_error_kind(e)
                 code, status, reason, msg = _http_error_info(e)
@@ -441,6 +464,15 @@ def call_gemini(prompt, cfg, key):
                 # 이건 일시 오류라 후보가 다 과부하여도 '모델 없음' 알림이 아니라 원래 오류를 그대로 올린다.
                 if code in _OVERLOAD_CODES and len(overloaded) < _GEMINI_OVERLOAD_HOPS:
                     print(f"[info] Gemini 모델 {model} 과부하(HTTP {code}) 지속 — 다른 후보로")
+                    overloaded.append(model)
+                    tried.append(model)
+                    last_overload = e
+                    break
+                raise
+            except _NETWORK_ERRORS as e:
+                # 503 대신 응답 없이 끊기는 과부하(2026-12-22·23)도 똑같이 다른 모델로 넘긴다.
+                if len(overloaded) < _GEMINI_OVERLOAD_HOPS and time.monotonic() < deadline:
+                    print(f"[info] Gemini 모델 {model} 응답 없음({_redact(str(e))}) — 다른 후보로")
                     overloaded.append(model)
                     tried.append(model)
                     last_overload = e
@@ -483,6 +515,12 @@ def call_anthropic(prompt, cfg, key):
     # text 블록만 추려서 합친다 (content[0]["text"] 직접 접근은 깨질 수 있음).
     texts = [b.get("text", "") for b in res.get("content", []) if b.get("type") == "text"]
     return "\n".join(t for t in texts if t).strip()
+
+
+def llm_fallback_reason():
+    """AI 분석이 빠진 까닭 — 키가 있으면 일시 실패, 없으면 미설정."""
+    has_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+    return "AI 분석 일시 실패" if has_key else "LLM 미설정"
 
 
 def fallback_briefing(data, reason="LLM 미설정"):
@@ -569,8 +607,7 @@ def main():
 
     body, engine = run_llm(prompt, cfg)
     if body is None:
-        has_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
-        body = fallback_briefing(data, "AI 분석 일시 실패" if has_key else "LLM 미설정")
+        body = fallback_briefing(data, llm_fallback_reason())
     else:
         body = append_evidence_references(body, evidence)
     print(f"engine: {engine}, evidence: {len(evidence)}")

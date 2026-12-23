@@ -15,7 +15,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ta  # noqa: E402
 from fetch_data import _hist, prev_close_base  # noqa: E402
-from generate import run_llm  # noqa: E402
+from generate import llm_fallback_reason, run_llm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 KST = timezone(timedelta(hours=9))
@@ -201,7 +201,7 @@ def close_prompt(tnow, stocks, market, us_ctx):
 
 
 def fallback_text(phase, stocks, market):
-    """LLM 키 없을 때 데이터 기반 기본 텍스트."""
+    """LLM 분석이 없을 때(키 없음·일시 실패) 데이터 기반 기본 텍스트."""
     parts = []
     # LLM 폴백 경로도 같은 None 지표로 죽지 않게 가드(프롬프트와 동일).
     chgs = [s["change_pct"] for s in stocks if s.get("change_pct") is not None]
@@ -217,7 +217,7 @@ def fallback_text(phase, stocks, market):
     mk = market_line(market)
     if mk != "(없음)":
         parts.append(mk + ".")
-    parts.append("(LLM 미설정 — 데이터 요약만 표시)")
+    parts.append(f"({llm_fallback_reason()} — 데이터 요약만 표시)")
     return "\n".join(parts)
 
 
@@ -278,7 +278,7 @@ def build_us_semi(cfg, kr_stocks):
         mood = "위험회피" if avg <= -1 else "위험선호" if avg >= 1 else "중립"
         body = (f"미국 반도체 섹터 성격: {mood}(평균 {avg:+.2f}%). " + sox_line + ". "
                 + "; ".join(f"{s['name']} {s['change_pct']:+.2f}%({s['trend']})" for s in stocks)
-                + ". (LLM 미설정 — 데이터 요약만 표시)")
+                + f". ({llm_fallback_reason()} — 데이터 요약만 표시)")
         engine = "없음"
     return {"asof": latest_us or stocks[0].get("asof"), "sox": sox, "stocks": stocks,
             "read": body.strip(), "engine": engine}
