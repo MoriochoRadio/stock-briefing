@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-29T10:02:13.179110+09:00",
-  "dateKst": "2026-12-29",
+  "generatedAt": "2026-12-30T07:41:57.585783+09:00",
+  "dateKst": "2026-12-30",
   "source": "Yahoo Finance via yfinance",
   "quoteNotice": "종가·등락률은 Yahoo Finance(yfinance) 기준이며, 거래소 공식 실시간 시세가 아니고 지연·정정될 수 있습니다.",
   "newsSource": "Google News RSS",
@@ -13,19 +13,10 @@
       "received": 5,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-24",
-        "2026-12-28",
         "2026-12-29"
       ],
       "status": "complete",
-      "lagging": [
-        {
-          "ticker": "^KS11",
-          "name": "코스피",
-          "asOf": "2026-12-24",
-          "expected": "2026-12-28"
-        }
-      ],
+      "lagging": [],
       "hourlyClose": []
     },
     "watchlist_us": {
@@ -34,7 +25,7 @@
       "received": 6,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-28"
+        "2026-12-29"
       ],
       "status": "complete",
       "lagging": [],
@@ -46,7 +37,7 @@
       "received": 4,
       "coveragePct": 100.0,
       "asOfDates": [
-        "2026-12-28"
+        "2026-12-29"
       ],
       "status": "complete",
       "lagging": [],
@@ -55,9 +46,9 @@
   },
   "zeroStreaks": {},
   "llm": {
-    "engine": "Gemini (gemini-3.5-flash-lite)",
-    "model": "gemini-3.5-flash-lite",
-    "generatedAt": "2026-12-29T10:06:20.979655+09:00",
+    "engine": "Gemini (gemini-3.8-flash)",
+    "model": "gemini-3.8-flash",
+    "generatedAt": "2026-12-30T07:42:21.924499+09:00",
     "alerts": []
   }
 }
